@@ -28,7 +28,7 @@
     // aparelhos (link, app, qualquer celular/tablet), assim que tiverem
     // internet — sem nenhuma ação do usuário.
     // ══════════════════════════════════════════════════════════════════
-    window.R8_BUILD = '2026-11-21-22';
+    window.R8_BUILD = '2026-11-21-25';
     // Endereço público do sistema (usado nos QR Codes de lote, barril, equipamento e câmara fria). Para trocar de domínio, altere só esta linha.
     window.R8_URL_PUBLICA = 'https://rota8cervejaria.com.br';
     // Data de hoje (AAAA-MM-DD) no horário LOCAL — toISOString() usa UTC e, depois das 21h no Brasil, devolvia amanhã.
@@ -14858,79 +14858,95 @@ window.gerarPDFMovimentacoesEstoque = function() {
     r8pdfRodape(doc);
     doc.save('movimentacoes_' + obterData().replace(/\//g, '-') + '.pdf');
 };
-window.gerarPDFProdutoAcabado = function() {
+window.gerarPDFMovimentacaoProdutoAcabado = function() {
     var doc = new window.jspdf.jsPDF();
-    var agora = new Date();
-    var hora = String(agora.getHours()).padStart(2, '0') + ':' + String(agora.getMinutes()).padStart(2, '0');
-    r8pdfCabecalho(doc, 'Estoque de Produto Acabado — Barris', 'Espelho do estoque em ' + obterData() + ' às ' + hora);
-    var mov = dadosERP.movimentacoesEstoque || [];
+    var periodo = window._r8RelPeriodo();
+    r8pdfCabecalho(doc, 'Movimentação Produto Acabado', window._r8PeriodoSubtitulo(periodo, 'Situação de cada embalagem — ' + obterData()));
     var num = function(x) { return Number(x) || 0; };
     var fmt = function(x) { return num(x).toFixed(2).replace('.', ',') + ' L'; };
-    // Barris = registros de embalagem com código (latas, garrafas e growlers ficam fora deste relatório)
+    var regs = window._r8FiltrarPorPeriodo((dadosERP.produtosAcabados || []).filter(function(p) { return p.lote; }), 'dataEnvase', periodo)
+        .sort(function(a, b) { return String(a.lote).localeCompare(String(b.lote)); });
+    var linhas = regs.map(function(p) {
+        var cf = num(p.camaraFria);
+        return [
+            p.lote,
+            window._r8EstiloDoLote(p.lote) || '—',
+            (p.tipoEmbalagem || '—') + (p.embalagemCodigo ? ' [' + p.embalagemCodigo + ']' : ''),
+            formatarData(p.dataEnvase),
+            fmt(p.quantidade),
+            fmt(cf),
+            cf <= 0.005 ? 'Esgotado' : (cf < 10 ? 'Baixo' : 'Disponível')
+        ];
+    });
+    if (!linhas.length) linhas.push(['Nenhum registro de produto acabado', '', '', '', '', '', '']);
+    r8pdfAutoTable(doc, {
+        head: [['Lote', 'Estilo', 'Embalagem', 'Data envase', 'Total envasado', 'Saldo atual', 'Status']],
+        body: linhas, startY: 52, styles: { fontSize: 7.5, cellPadding: 1.8 }
+    });
+    var totalBarris = regs.filter(function(p) { return p.embalagemCodigo && !window._r8EhEnvaseNaoBarril(p); })
+        .reduce(function(a, p) { return a + num(p.camaraFria); }, 0);
+    var fy = doc.lastAutoTable && doc.lastAutoTable.finalY ? doc.lastAutoTable.finalY : 120;
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(44, 24, 16);
+    doc.text('Saldo total de barris na câmara fria: ' + fmt(totalBarris), 14, fy + 8);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8);
+    doc.text('Latas, garrafas e growlers são envasados e não entram no saldo da câmara fria.', 14, fy + 14);
+    r8pdfRodape(doc);
+    doc.save('movimentacao_produto_acabado_' + obterData().replace(/\//g, '-') + '.pdf');
+};
+
+window.gerarPDFProdutoAcabado = function() {
+    var doc = new window.jspdf.jsPDF();
+    r8pdfCabecalho(doc, 'Relatório Produto Acabado — Barris na câmara fria', 'Emitido em ' + obterData());
+    var num = function(x) { return Number(x) || 0; };
+    var fmtL = function(x) { return num(x).toFixed(1).replace('.', ',') + ' L'; };
     var barris = (dadosERP.produtosAcabados || []).filter(function(p) {
-        return p.lote && p.embalagemCodigo && !window._r8EhEnvaseNaoBarril(p);
+        return p.lote && p.embalagemCodigo && !window._r8EhEnvaseNaoBarril(p) && num(p.camaraFria) > 0.005;
     });
     var ordem = [], mapa = {};
     barris.forEach(function(p) {
         if (!mapa[p.lote]) { mapa[p.lote] = []; ordem.push(p.lote); }
         mapa[p.lote].push(p);
     });
-    var y = 52, totalGeral = 0, divergencias = 0;
+    ordem.sort();
+    var y = 52, totalGeral = 0;
     ordem.forEach(function(lote) {
         var regs = mapa[lote].slice().sort(function(a, b) {
             return String(a.dataEnvase || '').localeCompare(String(b.dataEnvase || ''));
         });
         if (y > 200) { doc.addPage(); y = 20; }
         doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(30, 58, 138);
-        doc.text('LOTE ' + lote + '  —  ' + String(window._r8EstiloDoLote(lote)).toUpperCase(), 14, y);
+        doc.text('Lote ' + lote + '  —  Estilo: ' + String(window._r8EstiloDoLote(lote)), 14, y);
         var totalLote = 0;
         var body = regs.map(function(p) {
-            var envasado = num(p.quantidade);
-            var pdv = num(p.pdv), taps = num(p.taps), desc = num(p.descartado);
-            var transf = mov.filter(function(m) {
-                return m.tipo === 'saida' && m.lote === p.lote && m.embalagemCodigo === p.embalagemCodigo
-                    && String(m.origem || '').indexOf('Transferência para lote') === 0;
-            }).reduce(function(a, m) { return a + num(m.quantidade); }, 0);
-            var saldo = Math.max(0, envasado - pdv - taps - desc - transf);
-            var reg = num(p.camaraFria);
-            var diverge = Math.abs(saldo - reg) >= 0.01;
-            if (diverge) divergencias++;
-            totalLote += saldo;
-            return [
-                p.embalagemCodigo,
-                formatarData(p.dataEnvase),
-                fmt(envasado),
-                fmt(pdv),
-                fmt(taps),
-                fmt(transf + desc),
-                fmt(saldo),
-                saldo > 0.005 ? 'Na câmara' : 'Esgotado',
-                diverge ? 'Divergente (registro ' + fmt(reg) + ')' : 'OK'
-            ];
+            var cf = num(p.camaraFria);
+            totalLote += cf;
+            return ['Barril ' + p.embalagemCodigo, formatarData(p.dataEnvase), fmtL(cf)];
         });
         r8pdfAutoTable(doc, {
-            head: [['Barril', 'Data envase', 'Envasado', 'PDV', 'TAP', 'Transf./Desc.', 'Saldo atual', 'Situação', 'Conferência']],
-            body: body, startY: y + 4, styles: { fontSize: 7.5, cellPadding: 1.8 },
-            columnStyles: { 6: { fontStyle: 'bold' } }
+            head: [['Barril', 'Data do envase', 'Saldo na câmara fria']],
+            body: body, startY: y + 4, styles: { fontSize: 9, cellPadding: 2.5 },
+            columnStyles: { 2: { halign: 'right', fontStyle: 'bold' } }
         });
         var fy = doc.lastAutoTable && doc.lastAutoTable.finalY ? doc.lastAutoTable.finalY : y + 30;
-        doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(44, 24, 16);
-        doc.text('Total disponível do lote ' + lote + ': ' + fmt(totalLote), 14, fy + 6);
+        doc.setFillColor(235, 222, 190); doc.setDrawColor(196, 154, 43); doc.setLineWidth(0.3);
+        doc.rect(14, fy + 3, 182, 8, 'FD');
+        doc.setTextColor(44, 24, 16); doc.setFont('helvetica', 'bold'); doc.setFontSize(10);
+        doc.text('Total do lote ' + lote + ': ' + fmtL(totalLote), 16, fy + 8.5);
         totalGeral += totalLote;
-        y = fy + 14;
+        y = fy + 18;
     });
-    if (y > 235) { doc.addPage(); y = 20; }
+    if (!ordem.length) {
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(90, 90, 90);
+        doc.text('Nenhum barril na câmara fria.', 14, y);
+        y += 10;
+    }
+    if (y > 240) { doc.addPage(); y = 20; }
     doc.setFillColor(196, 154, 43); doc.setTextColor(255, 255, 255);
     doc.rect(14, y, 182, 9, 'F');
     doc.setFont('helvetica', 'bold'); doc.setFontSize(10);
-    doc.text('SALDO TOTAL DISPONÍVEL EM CÂMARA FRIA: ' + fmt(totalGeral), 16, y + 6);
-    doc.setTextColor(44, 24, 16); doc.setFont('helvetica', 'normal'); doc.setFontSize(8);
-    var nota = divergencias
-        ? 'Atenção: ' + divergencias + ' barril(is) com saldo registrado diferente do calculado pelas saídas. Revisar antes de usar este relatório.'
-        : 'Conferência: saldo calculado pelas saídas bate com o registro em todos os barris.';
-    doc.text(nota, 14, y + 16);
+    doc.text('SALDO TOTAL NA CÂMARA FRIA: ' + fmtL(totalGeral), 16, y + 6);
     r8pdfRodape(doc);
-    doc.save('produto_acabado_' + obterData() + '.pdf');
+    doc.save('relatorio_produto_acabado_' + obterData().replace(/\//g, '-') + '.pdf');
 };
 window.gerarPDFEnvase=function(){const{jsPDF}=window.jspdf;const doc=new jsPDF();r8pdfCabecalho(doc,'Relatório de Envases','Lotes com envase informado');let linhas=[];(dadosERP.fichasTecnicas||[]).filter(function(f){return f.envases&&f.envases.length;}).forEach(function(f){f.envases.forEach(function(e){linhas.push([formatarData(e.data),f.lote,f.estilo||'-',(e.tipo||'-')+(e.embalagemCodigo?' ['+e.embalagemCodigo+']':''),e.quantidade||'-',(e.volumeUnitario?e.volumeUnitario+' L':'-'),(parseFloat(e.volume||e.volumeTotal)||0)+' L']);});});r8pdfAutoTable(doc,{head:[['Data','Lote','Estilo','Embalagem','Qtd','Vol Unit','Vol Total']],body:linhas,startY:58});r8pdfRodape(doc);doc.save('envases_'+obterData()+'.pdf');};
 window.gerarPDFSanitizacao=function(){const{jsPDF}=window.jspdf;const doc=new jsPDF();const periodo=window._r8RelPeriodo();const regs=window._r8FiltrarPorPeriodo(dadosERP.sanitizacoes,'data',periodo);r8pdfCabecalho(doc,'Registros de Sanitização',window._r8PeriodoSubtitulo(periodo,'Controle de higienização'));let linhas=regs.map(function(s){return[formatarData(s.data),s.local||s.equipamento,s.produto,s.lote||'-',(s.concentracao||'-')+'%',(s.tempo||'-')+' min',s.responsavel||'-'];});r8pdfAutoTable(doc,{head:[['Data','Local','Produto','Lote','Conc.','Tempo','Resp.']],body:linhas,startY:58});r8pdfRodape(doc);doc.save('sanitizacao_'+obterData()+'.pdf');};
@@ -15222,6 +15238,7 @@ window.gerarPDFCadastro=function(tipo){const{jsPDF}=window.jspdf;const doc=new j
     }
     r8pdfRodape(doc);doc.save(tipo+'_'+obterData()+'.pdf');};
 
+window._volumeLoteFicha = function(f) { return parseFloat(f && f.volume) || 0; };
 window.gerarRelatorioMensalProducao = function() {
     const {jsPDF} = window.jspdf;
     const doc = new jsPDF();
@@ -15247,9 +15264,9 @@ window.gerarRelatorioMensalProducao = function() {
     if (fichas.length) {
         // Volume total envasado
         var volTotal = fichas.reduce(function(acc, f) {
-            return acc + _totalVolumeEnvaseFicha(f);
+            return acc + window._volumeLoteFicha(f);
         }, 0);
-        doc.text('Volume total envasado: ' + volTotal.toFixed(1) + 'L', 14, 58);
+        doc.text('Volume total dos lotes: ' + volTotal.toFixed(2).replace('.', ',') + ' L', 14, 58);
 
         // Estilos fabricados
         var estilosMap = {};
@@ -15259,7 +15276,7 @@ window.gerarRelatorioMensalProducao = function() {
         doc.text(linhasEstilo, 14, 64);
 
         var rows = fichas.map(function(f){
-            return [f.lote, f.estilo, formatarData(f.dataProducao), _totalVolumeEnvaseFicha(f)+'L', (f.og||'-'), (f.fg||'-'), (f.abv||'-')+'%'];
+            return [f.lote, f.estilo, formatarData(f.dataProducao), window._volumeLoteFicha(f).toFixed(2).replace('.', ',') + ' L', (f.og||'-'), (f.fg||'-'), (f.abv||'-')+'%'];
         });
         r8pdfAutoTable(doc,{head:[['Lote','Estilo','Data','Volume','OG','FG','ABV']], body:rows, startY:80});
     } else {
@@ -20599,9 +20616,18 @@ if(document.readyState === 'loading'){
         <div class="rel-card">
             <div class="rel-ico" style="background:#fee2e2"><i class="fas fa-beer" style="color:#ef4444"></i></div>
             <div style="flex:1;min-width:0">
-                <div style="font-weight:700;font-size:13px;color:#2c1810">Produto Acabado</div>
-                <div style="font-size:12px;color:#888;margin-top:2px">Lotes em câmara fria, PDV e TAPs com status de estoque.</div>
+                <div style="font-weight:700;font-size:13px;color:#2c1810">Estoque Produto Acabado</div>
+                <div style="font-size:12px;color:#888;margin-top:2px">Saldo de cada barril por lote e estilo, com data do envase e total do lote.</div>
                 <button class="rel-btn" style="background:#ef4444;color:#fff" onclick="gerarPDFProdutoAcabado()"><i class="fas fa-file-pdf"></i> Gerar PDF</button>
+            </div>
+        </div>
+
+        <div class="rel-card">
+            <div class="rel-ico" style="background:#fee2e2"><i class="fas fa-table" style="color:#b91c1c"></i></div>
+            <div style="flex:1;min-width:0">
+                <div style="font-weight:700;font-size:13px;color:#2c1810">Movimentação Produto Acabado</div>
+                <div style="font-size:12px;color:#888;margin-top:2px">Situação atual de cada embalagem (lote, estilo, envasado e saldo).</div>
+                <button class="rel-btn" style="background:#b91c1c;color:#fff" onclick="window._r8GerarComPeriodo('Movimentação Produto Acabado', gerarPDFMovimentacaoProdutoAcabado)"><i class="fas fa-file-pdf"></i> Gerar PDF</button>
             </div>
         </div>
 
