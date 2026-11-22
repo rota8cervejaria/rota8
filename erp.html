@@ -28,7 +28,7 @@
     // aparelhos (link, app, qualquer celular/tablet), assim que tiverem
     // internet — sem nenhuma ação do usuário.
     // ══════════════════════════════════════════════════════════════════
-    window.R8_BUILD = '2026-11-21-15';
+    window.R8_BUILD = '2026-11-21-22';
     // Endereço público do sistema (usado nos QR Codes de lote, barril, equipamento e câmara fria). Para trocar de domínio, altere só esta linha.
     window.R8_URL_PUBLICA = 'https://rota8cervejaria.com.br';
     // Data de hoje (AAAA-MM-DD) no horário LOCAL — toISOString() usa UTC e, depois das 21h no Brasil, devolvia amanhã.
@@ -5116,7 +5116,7 @@ window._r8TrfBarrisDoLote = function() {
     var lote = (document.getElementById('trfLoteOrig') || {}).value;
     var sel = document.getElementById('trfOrigem');
     if (!sel) return;
-    var ps = (dadosERP.produtosAcabados || []).filter(function(p) { return p.lote === lote && (parseFloat(p.camaraFria) || 0) > 0; });
+    var ps = (dadosERP.produtosAcabados || []).filter(function(p) { return p.lote === lote && (parseFloat(p.camaraFria) || 0) > 0 && !window._r8EhEnvaseNaoBarril(p) && !!p.embalagemCodigo; });
     sel.innerHTML = ps.map(function(p) {
         return '<option value="' + R8.esc(_r8ChaveProduto(p)) + '">' + R8.esc(_r8RotuloEmbalagem(p)) + ' (' + (parseFloat(p.camaraFria) || 0).toFixed(2) + ' L)</option>';
     }).join('');
@@ -7472,7 +7472,7 @@ window.renderDashboard = function() {
 
     // Produtos acabados
     var prods = dadosERP.produtosAcabados || [];
-    var volCamara = prods.reduce(function(a,p){ return a+(p.camaraFria||0); },0);
+    var volCamara = prods.filter(function(p){ return !window._r8EhEnvaseNaoBarril(p); }).reduce(function(a,p){ return a+(p.camaraFria||0); },0);
 
     // Vendas do mês
     var vendasMesPDV = (dadosERP.vendasPDV||[]).filter(function(v){ return (v.data||'').slice(0,7)===mesAtual; });
@@ -7500,7 +7500,7 @@ window.renderDashboard = function() {
     h += _dashKpi('Lotes em Produção', emProducao, '#F59E0B', 'fa-industry', emProducao>0?'Em andamento':'Nenhum ativo');
     h += _dashKpi('Lotes no Mês', lotesMes, '#8B5CF6', 'fa-calendar-check', nomeMes);
     h += _dashKpi('Prontos p/ Envasar', prontoEnvasar, '#10b981', 'fa-beer', prontoEnvasar>0?'Aguardando envase':'');
-    h += _dashKpi('Câmara Fria', volCamara.toFixed(0)+'L', '#3b82f6', 'fa-temperature-low', 'Produto acabado');
+    h += _dashKpi('Câmara Fria', volCamara.toFixed(2).replace('.',',')+' L', '#3b82f6', 'fa-temperature-low', 'Produto acabado');
     h += '</div>';
 
     // KPIs row 2 - Financeiro
@@ -12444,13 +12444,19 @@ function _htmlSaldoResumo(categoria) {
 }
 // Saldo Atual — apresentação clara para Gestão > Produto Acabado.
 // Mesma regra de agrupamento por lote do _htmlSaldoResumo('produtoAcabado').
+window._r8EstiloDoLote = function(lote) {
+    var f = (dadosERP.fichasTecnicas || []).find(function(x) { return x.lote === lote; });
+    if (f && f.estilo) return f.estilo;
+    var p = (dadosERP.produtosAcabados || []).find(function(x) { return x.lote === lote; });
+    return p ? (p.estilo || '') : '';
+};
 window._htmlSaldoCardsPA = function() {
     var E = function(x) { return R8.esc(x == null ? '' : String(x)); };
     var lotes = {}, ordem = [];
     (dadosERP.produtosAcabados || []).forEach(function(p) {
         if (!p.lote) return;
         if (!lotes[p.lote]) {
-            lotes[p.lote] = { lote: p.lote, estilo: p.estilo || '', cf: 0, latas: 0, g750: 0, g500: 0, gr500: 0, gr1000: 0 };
+            lotes[p.lote] = { lote: p.lote, estilo: window._r8EstiloDoLote(p.lote), cf: 0, latas: 0, g750: 0, g500: 0, gr500: 0, gr1000: 0 };
             ordem.push(p.lote);
         }
         var L = p.camaraFria || 0, it = lotes[p.lote];
@@ -12852,7 +12858,8 @@ window._sincronizarProdutosAcabadosDeFichas = function() {
     var chavesValidas = {};
 
     fichas.forEach(function(f) {
-        var envs = ((f.envases && f.envases.length) ? f.envases : window._r8EnvasesDeTransferencia(f)).map(window._r8ComCodigoEnvase);
+        var etapaOk = ['envase', 'finalizado'].indexOf(String(f.statusLote || '').toLowerCase()) > -1;
+        var envs = etapaOk ? ((f.envases && f.envases.length) ? f.envases : window._r8EnvasesDeTransferencia(f)).map(window._r8ComCodigoEnvase) : [];
         if (!envs.length) return;
 
         // Agrupa por UNIDADE FÍSICA DA EMBALAGEM: cada barril específico
@@ -13199,8 +13206,17 @@ function popularSelectLotesDisponveis(selectId,estiloInputId){
     // individualmente; quem esgota é o lote.
     var saldoPorLote={};
     (dadosERP.produtosAcabados||[]).forEach(function(p){ saldoPorLote[p.lote]=parseFloat(((saldoPorLote[p.lote]||0)+(p.camaraFria||0)).toFixed(2)); });
+    var soBarrilVenda = (selectId=='vendaLotePDV' || selectId=='vendaLoteTAP');
     let lotes=dadosERP.produtosAcabados.filter(function(p){
         if(!(lotesValidos[p.lote] && (p.camaraFria||0)>0)) return false;
+        // Vendas PDV/TAP: somente barris (sem latas, garrafas ou growlers) que NÃO estejam
+        // vinculados a PDV ou TAP no momento.
+        if (soBarrilVenda) {
+            if (window._r8EhEnvaseNaoBarril(p) || !p.embalagemCodigo) return false;
+            var bObj = (dadosERP.barris||[]).find(function(x){ return x.codigo === p.embalagemCodigo; });
+            var locB = bObj ? (window._localizacaoAtualEmbalagem(bObj) || '') : '';
+            if (locB.indexOf('🏪') === 0 || locB.indexOf('🚰') === 0) return false;
+        }
         // Barril com código individual: uma vez vinculado a QUALQUER venda
         // (PDV) ou transferência (TAP) daquele lote, some da lista mesmo
         // que reste saldo parcial calculado — tratado como unidade única
@@ -13315,6 +13331,7 @@ function _r8CriarVendaFinanceiraAutomatica(origemVendaId, data, valor, pagamento
 function salvarVendaPDV(){
     let loteChave=document.getElementById('vendaLotePDV')?.value;
     let data=document.getElementById('vendaDataPDV')?.value;
+    if(window._vendaCliSel) window._vendaCliSel('PDV');
     let destino=document.getElementById('vendaNomePDV')?.value.trim();
     let qtd=parseFloat(document.getElementById('vendaQtdePDV')?.value);
     let obs=document.getElementById('vendaObsPDV')?.value.trim()||'';
@@ -13350,6 +13367,7 @@ function salvarVendaTAP(){
     let partes=loteChave.split('|');let lote=partes[0];let chaveEmb=partes.length>1?partes[1]:null;
     let prod=chaveEmb!==null?dadosERP.produtosAcabados.find(function(p){return p.lote===lote&&(p.embalagemCodigo||p.tipoEmbalagem||'')===chaveEmb;}):dadosERP.produtosAcabados.find(function(p){return p.lote===lote;});
     if(!prod){R8.toast.erro('Lote/embalagem não encontrado.');return;}
+    if(window._vendaCliSel) window._vendaCliSel('TAP');
     let _destTAP=(document.getElementById('vendaNomeTAP')?.value||'').trim();
     if(!_destTAP){R8.toast.aviso('Selecione o cliente da transferência.');return;}
     if(!darBaixaEstoque(loteChave,qtd,'TAP',_destTAP))return;
@@ -14540,12 +14558,19 @@ window._r8RelPeriodoAtual = { de: '', ate: '', ativo: false };
 window._r8RelPeriodo = function(){
     return window._r8RelPeriodoAtual || { de:'', ate:'', ativo:false };
 };
+window._r8DataISO = function(raw) {
+    var s = String(raw || '').split(' ')[0];
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+    var m = /^(\d{2})\/(\d{2})\/(\d{2}|\d{4})$/.exec(s);
+    if (m) return (m[3].length === 2 ? '20' + m[3] : m[3]) + '-' + m[2] + '-' + m[1];
+    return s;
+};
 window._r8FiltrarPorPeriodo = function(lista, campoData, periodo){
     if (!periodo || !periodo.ativo) return lista || [];
     return (lista||[]).filter(function(item){
         var raw = item ? item[campoData] : null;
         if (!raw) return false;
-        var data = String(raw).split(' ')[0]; // remove hora, se houver (ex.: movimentações)
+        var data = window._r8DataISO(raw);
         if (periodo.de && data < periodo.de) return false;
         if (periodo.ate && data > periodo.ate) return false;
         return true;
@@ -14787,52 +14812,126 @@ window.gerarPDFEstoque=function(){
     r8pdfRodape(doc);
     doc.save('estoque_insumos_'+obterData().replace(/\//g,'-')+'.pdf');
 };
-window.gerarPDFMovimentacoesEstoque=function(){
-    const{jsPDF}=window.jspdf;const doc=new jsPDF();
-    const periodo=window._r8RelPeriodo();
-    r8pdfCabecalho(doc,'Movimentações de Estoque',window._r8PeriodoSubtitulo(periodo,'Entradas e saídas — '+obterData()));
-    let movs=window._r8FiltrarPorPeriodo((dadosERP.movimentacoesEstoque||[]).slice().reverse(),'data',periodo);
-    if(!movs.length){doc.setFontSize(10);doc.text('Nenhuma movimentação registrada.',14,60);r8pdfRodape(doc);doc.save('movimentacoes_'+obterData().replace(/\//g,'-')+'.pdf');return;}
-    let linhas=movs.map(function(m){
-        return[
-            formatarData(m.data?m.data.split(' ')[0]:''),
-            m.data?m.data.split(' ')[1]||'':'',
-            m.tipo==='saida'?'(-) SAÍDA':'(+) ENTRADA',
-            m.produto||m.descricao||'-',
-            m.lote||'-',
-            (m.quantidade||0).toFixed(2)+(m.unidade?' '+m.unidade:'L'),
-            m.destino||m.origem||'-'
-        ];
+window.gerarPDFMovimentacoesEstoque = function() {
+    var doc = new window.jspdf.jsPDF();
+    var periodo = window._r8RelPeriodo();
+    r8pdfCabecalho(doc, 'Movimentações de Estoque', window._r8PeriodoSubtitulo(periodo, 'Entradas e saídas — ' + obterData()));
+    var todas = window._r8FiltrarPorPeriodo((dadosERP.movimentacoesEstoque || []).slice(), 'data', periodo);
+    todas.sort(function(a, b) {
+        return String(window._r8DataISO(a.data)).localeCompare(String(window._r8DataISO(b.data))) || String(a.data || '').localeCompare(String(b.data || ''));
     });
-    r8pdfAutoTable(doc,{
-        head:[['Data','Hora','Tipo','Produto/Insumo','Lote','Quantidade','Destino/Origem']],
-        body:linhas,
-        startY:56,
-        didParseCell:function(data){
-            if(data.section==='body'&&data.column.index===2){
-                if(data.cell.raw&&data.cell.raw.includes('SAÍDA'))data.cell.styles.textColor=[180,40,40];
-                else data.cell.styles.textColor=[40,140,40];
-                data.cell.styles.fontStyle='bold';
-            }
+    // Insumos: têm código e não têm lote. Produto acabado: têm lote (ou estilo).
+    var ins = todas.filter(function(m) { return !m.lote && !!m.codigo; });
+    var pa = todas.filter(function(m) { return !!m.lote || (!!m.produto && !m.codigo); });
+
+    var rotTipo = function(m) { return m.tipo === 'saida' ? '(−) Saída' : '(+) Entrada'; };
+    var rotDia = function(m) { return formatarData(window._r8DataISO(m.data)); };
+    var rotHora = function(m) { return String(m.data || '').split(' ')[1] || ''; };
+    var rotQtd = function(m, un) { return (Number(m.quantidade) || 0).toFixed(2).replace('.', ',') + ' ' + (m.unidade || un || ''); };
+
+    var linhasIns = ins.map(function(m) {
+        return [rotDia(m), rotHora(m), rotTipo(m), m.descricao || m.codigo || '-', m.tipoInsumo || '-', rotQtd(m, ''), m.origem || m.destino || '-'];
+    });
+    var linhasPA = pa.map(function(m) {
+        var emb = (m.tipoEmbalagem || '') + (m.embalagemCodigo ? ' [' + m.embalagemCodigo + ']' : '');
+        return [rotDia(m), rotHora(m), rotTipo(m), m.produto || '-', m.lote || '-', emb || '-', rotQtd(m, 'L'), m.origem || m.destino || '-'];
+    });
+
+    var y = 52;
+    var secao = function(titulo, cabecalho, linhas) {
+        if (y > 220) { doc.addPage(); y = 20; }
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(44, 24, 16);
+        doc.text(titulo + ' (' + linhas.length + ' movimentações)', 14, y);
+        if (!linhas.length) {
+            doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(120, 120, 120);
+            doc.text('Nenhuma movimentação no período.', 14, y + 7);
+            y += 16;
+            return;
         }
-    });
+        r8pdfAutoTable(doc, { head: [cabecalho], body: linhas, startY: y + 4, styles: { fontSize: 7.5, cellPadding: 1.8 } });
+        y = doc.lastAutoTable.finalY + 12;
+    };
+
+    secao('INSUMOS', ['Data', 'Hora', 'Tipo', 'Insumo', 'Classe', 'Quantidade', 'Origem / Destino'], linhasIns);
+    secao('PRODUTO ACABADO', ['Data', 'Hora', 'Tipo', 'Estilo', 'Lote', 'Embalagem', 'Quantidade', 'Origem / Destino'], linhasPA);
+
     r8pdfRodape(doc);
-    doc.save('movimentacoes_'+obterData().replace(/\//g,'-')+'.pdf');
+    doc.save('movimentacoes_' + obterData().replace(/\//g, '-') + '.pdf');
 };
-window.gerarPDFProdutoAcabado=function(){const{jsPDF}=window.jspdf;const doc=new jsPDF();r8pdfCabecalho(doc,'Estoque de Produto Acabado','Saldo em Câmara Fria — '+obterData());let linhas=dadosERP.produtosAcabados.map(function(p){var saldo=p.camaraFria||0;return[p.lote,p.estilo,(p.tipoEmbalagem||'—')+(p.embalagemCodigo?' ['+p.embalagemCodigo+']':''),formatarData(p.dataEnvase),p.quantidade.toFixed(1)+' L',saldo.toFixed(1)+' L',p.status||'Disponível'];});r8pdfAutoTable(doc,{head:[['Lote','Estilo','Embalagem','Data Envase','Total Envasado','Saldo Câmara Fria','Status']],body:linhas,startY:58,
-    columnStyles:{4:{fontStyle:'bold'}},
-    didParseCell:function(data){
-        if(data.section==='body'&&data.column.index===4){data.cell.styles.fillColor=[254,243,199];data.cell.styles.textColor=[146,64,14];data.cell.styles.fontStyle='bold';}
-        if(data.section==='body'&&data.column.index===5&&(data.cell.raw==='Esgotado'||data.cell.raw==='Baixo')){data.cell.styles.textColor=[200,50,50];data.cell.styles.fontStyle='bold';}
-    }
-});
-var totalCamaraFria=(dadosERP.produtosAcabados||[]).reduce(function(a,p){return a+(p.camaraFria||0);},0);
-var startYPA=doc.lastAutoTable.finalY+6;
-doc.setFillColor(235,222,190);doc.setDrawColor(196,154,43);doc.setLineWidth(0.3);
-doc.rect(14,startYPA,182,8,'FD');doc.setDrawColor(0);doc.setLineWidth(0.2);
-doc.setTextColor(44,24,16);doc.setFontSize(10);doc.setFont('helvetica','bold');
-doc.text('SALDO TOTAL EM CÂMARA FRIA: '+totalCamaraFria.toFixed(1)+' L',16,startYPA+5.5);
-r8pdfRodape(doc);doc.save('produto_acabado_'+obterData()+'.pdf');};
+window.gerarPDFProdutoAcabado = function() {
+    var doc = new window.jspdf.jsPDF();
+    var agora = new Date();
+    var hora = String(agora.getHours()).padStart(2, '0') + ':' + String(agora.getMinutes()).padStart(2, '0');
+    r8pdfCabecalho(doc, 'Estoque de Produto Acabado — Barris', 'Espelho do estoque em ' + obterData() + ' às ' + hora);
+    var mov = dadosERP.movimentacoesEstoque || [];
+    var num = function(x) { return Number(x) || 0; };
+    var fmt = function(x) { return num(x).toFixed(2).replace('.', ',') + ' L'; };
+    // Barris = registros de embalagem com código (latas, garrafas e growlers ficam fora deste relatório)
+    var barris = (dadosERP.produtosAcabados || []).filter(function(p) {
+        return p.lote && p.embalagemCodigo && !window._r8EhEnvaseNaoBarril(p);
+    });
+    var ordem = [], mapa = {};
+    barris.forEach(function(p) {
+        if (!mapa[p.lote]) { mapa[p.lote] = []; ordem.push(p.lote); }
+        mapa[p.lote].push(p);
+    });
+    var y = 52, totalGeral = 0, divergencias = 0;
+    ordem.forEach(function(lote) {
+        var regs = mapa[lote].slice().sort(function(a, b) {
+            return String(a.dataEnvase || '').localeCompare(String(b.dataEnvase || ''));
+        });
+        if (y > 200) { doc.addPage(); y = 20; }
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(30, 58, 138);
+        doc.text('LOTE ' + lote + '  —  ' + String(window._r8EstiloDoLote(lote)).toUpperCase(), 14, y);
+        var totalLote = 0;
+        var body = regs.map(function(p) {
+            var envasado = num(p.quantidade);
+            var pdv = num(p.pdv), taps = num(p.taps), desc = num(p.descartado);
+            var transf = mov.filter(function(m) {
+                return m.tipo === 'saida' && m.lote === p.lote && m.embalagemCodigo === p.embalagemCodigo
+                    && String(m.origem || '').indexOf('Transferência para lote') === 0;
+            }).reduce(function(a, m) { return a + num(m.quantidade); }, 0);
+            var saldo = Math.max(0, envasado - pdv - taps - desc - transf);
+            var reg = num(p.camaraFria);
+            var diverge = Math.abs(saldo - reg) >= 0.01;
+            if (diverge) divergencias++;
+            totalLote += saldo;
+            return [
+                p.embalagemCodigo,
+                formatarData(p.dataEnvase),
+                fmt(envasado),
+                fmt(pdv),
+                fmt(taps),
+                fmt(transf + desc),
+                fmt(saldo),
+                saldo > 0.005 ? 'Na câmara' : 'Esgotado',
+                diverge ? 'Divergente (registro ' + fmt(reg) + ')' : 'OK'
+            ];
+        });
+        r8pdfAutoTable(doc, {
+            head: [['Barril', 'Data envase', 'Envasado', 'PDV', 'TAP', 'Transf./Desc.', 'Saldo atual', 'Situação', 'Conferência']],
+            body: body, startY: y + 4, styles: { fontSize: 7.5, cellPadding: 1.8 },
+            columnStyles: { 6: { fontStyle: 'bold' } }
+        });
+        var fy = doc.lastAutoTable && doc.lastAutoTable.finalY ? doc.lastAutoTable.finalY : y + 30;
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(44, 24, 16);
+        doc.text('Total disponível do lote ' + lote + ': ' + fmt(totalLote), 14, fy + 6);
+        totalGeral += totalLote;
+        y = fy + 14;
+    });
+    if (y > 235) { doc.addPage(); y = 20; }
+    doc.setFillColor(196, 154, 43); doc.setTextColor(255, 255, 255);
+    doc.rect(14, y, 182, 9, 'F');
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(10);
+    doc.text('SALDO TOTAL DISPONÍVEL EM CÂMARA FRIA: ' + fmt(totalGeral), 16, y + 6);
+    doc.setTextColor(44, 24, 16); doc.setFont('helvetica', 'normal'); doc.setFontSize(8);
+    var nota = divergencias
+        ? 'Atenção: ' + divergencias + ' barril(is) com saldo registrado diferente do calculado pelas saídas. Revisar antes de usar este relatório.'
+        : 'Conferência: saldo calculado pelas saídas bate com o registro em todos os barris.';
+    doc.text(nota, 14, y + 16);
+    r8pdfRodape(doc);
+    doc.save('produto_acabado_' + obterData() + '.pdf');
+};
 window.gerarPDFEnvase=function(){const{jsPDF}=window.jspdf;const doc=new jsPDF();r8pdfCabecalho(doc,'Relatório de Envases','Lotes com envase informado');let linhas=[];(dadosERP.fichasTecnicas||[]).filter(function(f){return f.envases&&f.envases.length;}).forEach(function(f){f.envases.forEach(function(e){linhas.push([formatarData(e.data),f.lote,f.estilo||'-',(e.tipo||'-')+(e.embalagemCodigo?' ['+e.embalagemCodigo+']':''),e.quantidade||'-',(e.volumeUnitario?e.volumeUnitario+' L':'-'),(parseFloat(e.volume||e.volumeTotal)||0)+' L']);});});r8pdfAutoTable(doc,{head:[['Data','Lote','Estilo','Embalagem','Qtd','Vol Unit','Vol Total']],body:linhas,startY:58});r8pdfRodape(doc);doc.save('envases_'+obterData()+'.pdf');};
 window.gerarPDFSanitizacao=function(){const{jsPDF}=window.jspdf;const doc=new jsPDF();const periodo=window._r8RelPeriodo();const regs=window._r8FiltrarPorPeriodo(dadosERP.sanitizacoes,'data',periodo);r8pdfCabecalho(doc,'Registros de Sanitização',window._r8PeriodoSubtitulo(periodo,'Controle de higienização'));let linhas=regs.map(function(s){return[formatarData(s.data),s.local||s.equipamento,s.produto,s.lote||'-',(s.concentracao||'-')+'%',(s.tempo||'-')+' min',s.responsavel||'-'];});r8pdfAutoTable(doc,{head:[['Data','Local','Produto','Lote','Conc.','Tempo','Resp.']],body:linhas,startY:58});r8pdfRodape(doc);doc.save('sanitizacao_'+obterData()+'.pdf');};
 
