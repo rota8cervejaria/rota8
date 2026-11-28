@@ -26,7 +26,7 @@
     // aparelhos (link, app, qualquer celular/tablet), assim que tiverem
     // internet — sem nenhuma ação do usuário.
     // ══════════════════════════════════════════════════════════════════
-    window.R8_BUILD = '2026-11-20-11';
+    window.R8_BUILD = '2026-11-28-2';
     (function() {
         var buildVisto = null;
         try { buildVisto = localStorage.getItem('r8_build_visto'); } catch(e){}
@@ -358,8 +358,8 @@
         .planos-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:30px}
         .plano-card{background:#fff;border-radius:24px;padding:30px;box-shadow:0 10px 30px rgba(0,0,0,0.05);transition:transform 0.3s ease;border:1px solid #c49a2b;display:flex;flex-direction:column}
         .plano-card:hover{transform:translateY(-10px);box-shadow:0 20px 40px rgba(0,0,0,0.1)}
-        .plano-card.destaque{border:2px solid var(--primary);position:relative;overflow:visible;z-index:1}
-        .plano-card.destaque::before{content:"MAIS ASSINADO";position:absolute;top:-14px;left:50%;transform:translateX(-50%);background:var(--primary);color:#fff;padding:5px 16px;border-radius:20px;font-size:12px;font-weight:700;line-height:1.2;white-space:nowrap;z-index:2;box-shadow:0 4px 12px rgba(0,0,0,0.15)}
+        .plano-card.destaque{border:2px solid var(--primary);position:relative}
+        .plano-card.destaque::before{content:"MAIS VENDIDO";position:absolute;top:-12px;left:50%;transform:translateX(-50%);background:var(--primary);color:#fff;padding:4px 16px;border-radius:20px;font-size:12px;font-weight:700}
         .plano-nome{font-size:28px;font-weight:800;color:var(--dark);margin-bottom:20px}
         .plano-preco{margin-bottom:20px;white-space:nowrap}
         .preco-principal{font-size:32px;font-weight:800;color:var(--primary)}
@@ -387,84 +387,41 @@
         .btn-assinar-final{background:var(--primary);color:#fff;border:none;padding:15px;border-radius:50px;font-weight:700;font-size:18px;cursor:pointer;width:100%;margin-top:10px}
         .btn-assinar-final:hover{background:var(--primary-dark)}
         /* ── CADASTRO DA ASSINATURA (modal) ── */
-        .chk-titulo{font-family:'Bebas Neue',cursive;font-size:24px;color:var(--dark);margin-bottom:14px;display:flex;align-items:center;gap:10px}
-        .chk-secao{display:flex;align-items:center;gap:8px;font-weight:800;font-size:12.5px;color:var(--primary);letter-spacing:.5px;text-transform:uppercase;margin:16px 0 10px}
-        .chk-secao::after{content:'';flex:1;height:1px;background:var(--bege-dark)}
-        .chk-linha-dupla{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-        .chk-linha-dupla input{margin-bottom:0}
-        .chk-endereco-resumo{font-size:12px;color:#7a6a5a;margin:-4px 0 12px;min-height:16px}
-        .chk-endereco-resumo.ok{color:#2f7a3d}
-        .btn-frete{background:var(--primary);margin:6px 0 16px;display:flex;align-items:center;justify-content:center;gap:8px}
-        .chk-transportadoras{margin-bottom:16px}
-        .chk-transp-opcao{display:flex;align-items:center;gap:12px;border:1.5px solid var(--bege-dark);border-radius:12px;padding:12px;margin-bottom:10px;cursor:pointer;transition:.15s}
-        .chk-transp-opcao.selecionada{border-color:var(--primary);background:#fdf6e3}
-        .chk-transp-radio{width:20px;height:20px;border-radius:50%;border:2px solid var(--bege-dark);flex-shrink:0;position:relative}
-        .chk-transp-opcao.selecionada .chk-transp-radio{border-color:var(--primary)}
-        .chk-transp-opcao.selecionada .chk-transp-radio::after{content:'';position:absolute;inset:3px;background:var(--primary);border-radius:50%}
-        .chk-transp-icone{width:38px;height:38px;background:#f5efe4;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px;color:#b8894a;flex-shrink:0}
-        .chk-transp-info{flex:1;font-size:13px}
-        .chk-transp-info strong{display:block;font-size:14.5px;color:var(--dark)}
-        .chk-transp-info span{color:#9a8a7a;font-size:11.5px}
-        .chk-transp-preco{font-weight:800;color:var(--primary);font-size:16px;white-space:nowrap}
-        .chk-resumo-totais{background:var(--bege);border-radius:10px;padding:14px;margin-bottom:16px;font-size:14px}
-        .chk-resumo-totais .linha{display:flex;justify-content:space-between;padding:3px 0}
-        .chk-resumo-totais .linha.total{border-top:1px solid var(--bege-dark);margin-top:8px;padding-top:8px;font-weight:800;font-size:17px}
-        .btn-checkout{width:100%;background:var(--primary);color:#fff;border:none;border-radius:10px;padding:14px;font-weight:800;font-size:15px;cursor:pointer}
-        .checkout-box{background:#fff;border-radius:16px;padding:24px;max-width:420px;width:100%;max-height:90vh;overflow-y:auto}
-        .checkout-box input{width:100%;padding:10px;border:1.5px solid var(--bege-dark);border-radius:8px;margin-bottom:10px;font-size:14px}
-        .pix-qr-box{text-align:center;background:var(--bege);border-radius:12px;padding:16px;margin:14px 0}
-        .pix-copia-cola{font-size:10.5px;word-break:break-all;background:#fff;border:1px solid var(--bege-dark);border-radius:6px;padding:8px;margin:10px 0}
-        .checkout-box select{width:100%;padding:10px;border:1.5px solid var(--bege-dark);border-radius:8px;margin-bottom:10px;font-size:14px}
-        .checkout-box input,.checkout-box select{height:46px;box-sizing:border-box;padding:0 12px;margin-bottom:10px}
-        .checkout-box .chk-linha-dupla input{margin-bottom:0}
-        .checkout-box .chk-titulo{white-space:nowrap}
-        .checkout-box.cad-assinante{width:auto;max-width:none;margin:0 -12px;padding:24px 0}
-        .checkout-box input.cad-erro,.checkout-box select.cad-erro{border-color:#c0392b}
-        #cidadeAssinante{background:#eef2f8;color:#5b6b85}
         .cad-wrap{max-width:560px;margin:0 auto}
         .cad-aviso{background:#2c1810;color:#c49a2b;font-weight:700;font-size:13px;letter-spacing:.5px;text-align:center;padding:10px 14px;border-radius:12px}
-        .cad-titulo{font-family:'Bebas Neue',cursive;font-weight:400;font-size:clamp(22px,7.2vw,44px);letter-spacing:1px;color:#2c1810;display:flex;align-items:center;gap:10px;margin:18px 0 4px;line-height:1;white-space:nowrap}
-        .cad-titulo i{font-size:.8em;flex:none}
+        .cad-titulo{font-family:'Bebas Neue',cursive;font-weight:400;font-size:clamp(24px,7.2vw,44px);letter-spacing:1px;color:#2c1810;display:flex;align-items:center;gap:10px;margin:18px 0 4px;line-height:1;white-space:nowrap}
         .cad-secao{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#c49a2b;font-size:15px;margin:24px 0 14px}
         .cad-secao::after{content:'';flex:1;height:1px;background:var(--bege-dark)}
         .cad-secao i{width:18px;text-align:center}
-        .cad-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+        .cad-grid{display:grid;grid-template-columns:repeat(10,1fr);gap:12px}
         .cad-full{grid-column:1/-1}
-        .cad-campo input{width:100%;box-sizing:border-box;height:58px;padding:0 12px;border:2px solid var(--bege-dark);border-radius:16px;background:#fff;font-family:Roboto,Arial,sans-serif;font-size:15px;font-weight:700;font-style:italic;color:#2c1810;text-align:center;outline:none}
+        .cad-c4{grid-column:span 4}
+        .cad-c5{grid-column:span 5}
+        .cad-c6{grid-column:span 6}
+        .cad-campo input{width:100%;box-sizing:border-box;height:58px;padding:0 6px;border:2px solid var(--bege-dark);border-radius:16px;background:#fff;font-family:Roboto,Arial,sans-serif;font-size:14px;font-weight:700;font-style:italic;color:#2c1810;text-align:center;outline:none}
         .cad-campo input::placeholder{color:#c4474a;font-style:italic;opacity:1}
         .cad-campo input:focus{border-color:var(--primary)}
         .cad-campo input[readonly]{background:#eef2fb}
         .cad-campo input.cad-erro{border-color:#c4474a}
-        .cad-frete{display:none;margin-top:16px;padding:12px 14px;border-radius:12px;background:var(--bege);color:#2c1810;font-size:15px;text-align:center}
+        .cad-frete{display:none;margin-top:16px;text-align:left}
         .cad-frete.ativo{display:block}
         .cad-btn{width:100%;height:56px;border:none;border-radius:14px;background:#c49a2b;color:#fff;font-family:'Montserrat',sans-serif;font-weight:700;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:12px;margin-top:14px;transition:.2s}
         .cad-btn:hover{background:var(--primary-dark)}
         .cad-btn-principal{font-size:17px;margin-top:12px}
         .cad-pix-texto{font-size:14px;color:#2c1810;margin:6px 0 10px}
         .cad-cancelar{display:block;width:100%;background:none;border:none;font-family:Roboto,Arial,sans-serif;font-size:22px;color:#2c1810;margin-top:16px;padding:8px;cursor:pointer}
-        .cad-campo input{text-overflow:ellipsis}
-        #cpfAssinante,#celularAssinante{font-size:13px;padding:0 4px;letter-spacing:-.2px}
-        #cepAssinante,#numeroAssinante{font-size:14px;padding:0 6px}
-        #cidadeAssinante,#bairroAssinante{font-size:14px;padding:0 8px}
-        .cad-grid-10{grid-template-columns:repeat(10,1fr)}
-        .cad-s3{grid-column:span 3}.cad-s4{grid-column:span 4}.cad-s6{grid-column:span 6}.cad-s7{grid-column:span 7}
-        .cad-campo select{width:100%;box-sizing:border-box;height:58px;padding:0 12px;border:2px solid var(--bege-dark);border-radius:16px;background:#fff;font-family:Roboto,Arial,sans-serif;font-size:14px;font-weight:700;color:#2c1810;text-align:center;text-align-last:center;outline:none}
-        .cad-campo select:focus{border-color:var(--primary)}
-        .cad-campo select.cad-erro{border-color:#c4474a}
-        .cad-frete-op{display:flex;align-items:center;gap:10px;margin-top:10px;padding:12px 14px;border:2px solid var(--bege-dark);border-radius:14px;background:#fff;cursor:pointer;text-align:left}
-        .cad-frete-op.sel{border-color:#c49a2b;background:#fffaf0}
-        .cad-frete-op input{accent-color:#c49a2b;width:20px;height:20px;flex:none;margin:0}
-        .cad-frete-op .info{flex:1;min-width:0;display:flex;flex-direction:column}
-        .cad-frete-op .nome{font-weight:700;font-size:14px}
-        .cad-frete-op .prazo{font-size:12px;opacity:.75}
-        .cad-frete-op .val{font-weight:800;font-size:15px;white-space:nowrap}
-        .cad-total{display:none;margin-top:12px;padding:12px 14px;border-radius:12px;background:#2c1810;color:#fff;font-size:14px;line-height:1.7}
-        .cad-total.ativo{display:block}
-        .cad-total .lin,.cad-pix-resumo .lin{display:flex;justify-content:space-between;gap:10px}
-        .cad-total .tot{border-top:1px solid rgba(255,255,255,.25);margin-top:6px;padding-top:6px;font-weight:800;font-size:16px;color:#c49a2b}
-        .cad-pix-resumo{text-align:left;font-size:14px;color:#2c1810;line-height:1.7;margin:6px 0 4px}
-        .cad-pix-resumo .tot{border-top:1px solid var(--bege-dark);margin-top:6px;padding-top:6px;font-weight:800;font-size:17px}
-        @media(max-width:360px){#cpfAssinante,#celularAssinante{font-size:12px}}
+                .cad-frete-titulo{font-weight:700;color:#2c1810;font-size:15px;margin-bottom:4px}
+        .cad-frete-titulo i{color:#c49a2b;margin-right:6px}
+        .cad-opcao{width:100%;display:grid;grid-template-columns:1fr auto;column-gap:10px;align-items:center;text-align:left;background:#fff;border:2px solid var(--bege-dark);border-radius:14px;padding:12px 14px;margin-top:8px;cursor:pointer;font-family:Roboto,Arial,sans-serif;color:#2c1810}
+        .cad-opcao.ativo{border-color:#c49a2b;background:#fff8e6;box-shadow:0 0 0 2px rgba(196,154,43,.25)}
+        .cad-opcao-nome{font-weight:700;font-size:15px;grid-column:1;grid-row:1}
+        .cad-opcao-prazo{font-size:13px;color:#6b5646;grid-column:1;grid-row:2}
+        .cad-opcao-valor{font-weight:800;font-size:16px;grid-column:2;grid-row:1/3}
+        .cad-resumo{margin:6px 0 14px;text-align:left}
+        .cad-resumo div{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px dashed var(--bege-dark);font-size:14px;color:#2c1810}
+        .cad-resumo span{color:#6b5646}
+        .cad-resumo .cad-total{border-bottom:none;font-size:17px;font-weight:800}
+        .cad-resumo .cad-total span{color:#2c1810}
 
         /* ── FOOTER ── */
         footer{background:var(--dark);color:#fff;padding:60px 0 20px;border-top:4px solid var(--primary)}
@@ -2043,7 +2000,7 @@ window._menuAcao = function(acao) {
             <a href="#" onclick="abrirModal('confraria');return false;">A Confraria</a>
             <a href="#" onclick="mostrarEstiloPub();return false;">Estilos</a>
             <a href="#" onclick="abrirModal('planos');return false;">Planos</a>
-            <a href="#" onclick="abrirModal('assinar');return false;" class="btn-assinar">ASSINE JÁ</a>
+            <a href="#" onclick="document.querySelector('.planos-section').scrollIntoView({behavior:'smooth'});return false;" class="btn-assinar">ASSINE JÁ</a>
             <a href="#" onclick="if(typeof mostrarLoginFirebase==='function'){mostrarLoginFirebase();}else{_menuAcao('erp');}return false;" class="btn-erp">ERP</a>
         </nav>
         <button class="hamburger" id="btnHamburger" aria-label="Menu" onclick="var _erp=document.getElementById('erpSystemContainer').style.display==='block';var _login=document.getElementById('loginFirebaseContainer').style.display==='flex';if(_erp||_login)return;document.getElementById('mobileNav').classList.toggle('active');document.getElementById('menuOverlay').classList.toggle('active');"><span></span><span></span><span></span></button>
@@ -2385,9 +2342,9 @@ window.abrirModal = function(tipo, estiloId) {
             + '<div class="planos-modal-card"><h3>Plano Anual</h3><p><strong>R$ 1.199,00</strong></p><p>15% desconto</p><p>2 cervejas bonus</p><button class="btn-assinar-plano-modal" id="btnAssinarPlano3">ASSINE</button></div>'
             + '</div>';
         setTimeout(function(){
-            ['btnAssinarPlano','btnAssinarPlano2','btnAssinarPlano3'].forEach(function(id, i){
+            ['btnAssinarPlano','btnAssinarPlano2','btnAssinarPlano3'].forEach(function(id){
                 var b = document.getElementById(id);
-                if(b) b.onclick = function(){ window.abrirModal('assinar', ['mensal','semestral','anual'][i]); };
+                if(b) b.onclick = function(){ window.abrirModal('assinar'); };
             });
         }, 50);
     } else if(tipo==='estilos') {
@@ -2417,8 +2374,7 @@ window.abrirModal = function(tipo, estiloId) {
         modal.classList.add('active');
         return;
     } else if(tipo==='assinar') {
-        window._r8PlanoSel = ((window._r8Planos || {})[estiloId]) ? estiloId : '';
-        window._r8FreteAtual = null;
+        window._r8PlanoEscolhido = estiloId || null;
         cont.innerHTML = window._r8HtmlCadastro();
         setTimeout(window._r8LigarCadastro, 50);
     } else {
@@ -10861,43 +10817,26 @@ window.gerarPDFFichaLayout=gerarPDFFichaLayout;
 // ═══════════════════════════════════════════════════════
 // CADASTRO DA ASSINATURA — layout de compra, consulta de CEP e frete
 // ═══════════════════════════════════════════════════════
-// REGRAS DE FRETE: até 3 opções por destino, cada uma com nome, valor (R$) e prazo.
-// Ordem de busca: porCidade -> porUF -> padrao. Sem regra, mostra "a confirmar pelo WhatsApp".
-// porCidade: chave "cidade-uf" em minúsculo e sem acento.
-// Exemplo (substituir pelos valores reais):
-//   'bombinhas-sc': [ {nome:'Econômico', valor:0, prazo:'5 a 8 dias úteis'}, {nome:'Padrão', valor:0, prazo:'3 a 5 dias úteis'}, {nome:'Expresso', valor:0, prazo:'1 a 2 dias úteis'} ]
-// TABELA DE FRETE — valor de UMA remessa (envio mensal).
-// Ordem de busca: porCidade -> porUF -> porRegiao (pela UF do CEP) -> padrao.
-// ⚠️ VALORES DE EXEMPLO: substituir pelos valores reais antes de publicar.
+// REGRAS DE FRETE: preencher com os valores reais.
+// Cada opção: nome, valor (R$, null = a confirmar) e prazo (texto, null = a confirmar).
+// Sempre são 3 opções. porCidade (opcional) usa a chave "cidade-uf" sem acento, em minúsculo.
 window._r8FreteConfig = {
-    porCidade: {},
-    porUF: {},
-    regioes: {
-        'PR':'sul','SC':'sul','RS':'sul',
-        'SP':'sudeste','RJ':'sudeste','MG':'sudeste','ES':'sudeste',
-        'MS':'centro-oeste','MT':'centro-oeste','GO':'centro-oeste','DF':'centro-oeste',
-        'BA':'nordeste','SE':'nordeste','AL':'nordeste','PE':'nordeste','PB':'nordeste','RN':'nordeste','CE':'nordeste','PI':'nordeste','MA':'nordeste',
-        'AM':'norte','RR':'norte','AP':'norte','PA':'norte','TO':'norte','RO':'norte','AC':'norte'
-    },
-    porRegiao: {
-        'sul':          [ {nome:'Econômico', valor:18.00, prazo:'5 a 8 dias úteis'},   {nome:'Expresso', valor:28.00, prazo:'2 a 4 dias úteis'} ],
-        'sudeste':      [ {nome:'Econômico', valor:22.00, prazo:'6 a 9 dias úteis'},   {nome:'Expresso', valor:34.00, prazo:'3 a 5 dias úteis'} ],
-        'centro-oeste': [ {nome:'Econômico', valor:28.00, prazo:'7 a 10 dias úteis'},  {nome:'Expresso', valor:42.00, prazo:'4 a 6 dias úteis'} ],
-        'nordeste':     [ {nome:'Econômico', valor:35.00, prazo:'8 a 12 dias úteis'},  {nome:'Expresso', valor:55.00, prazo:'5 a 7 dias úteis'} ],
-        'norte':        [ {nome:'Econômico', valor:45.00, prazo:'10 a 15 dias úteis'}, {nome:'Expresso', valor:70.00, prazo:'6 a 9 dias úteis'} ]
-    },
-    padrao: []
+    // URL do Cloudflare Worker (frete-worker.js). Ex.: 'https://rota8-frete.SEU-USUARIO.workers.dev/frete'
+    workerUrl: '',
+    opcoesPadrao: [
+        { nome: 'Econômico', valor: null, prazo: null },
+        { nome: 'Padrão',    valor: null, prazo: null },
+        { nome: 'Expresso',   valor: null, prazo: null }
+    ],
+    porCidade: {}
 };
-// Backend (Google Apps Script) — consulta SEDEX/PAC/Expresso São Miguel e registra assinantes.
-// Preencher com a URL do "Aplicativo da Web" publicado (ver Code.gs). Vazio = usa a tabela regional.
-window._r8Backend = { url: '' };
-// Remessas por plano: 1 envio por mês (semestral = 6, anual = 12).
-window._r8Planos = {
-    mensal:    { nome: 'Plano Mensal',    valor: 119.90,  rotulo: 'R$ 119,90/mês', remessas: 1 },
-    semestral: { nome: 'Plano Semestral', valor: 659.00,  rotulo: 'R$ 659,00',     remessas: 6 },
-    anual:     { nome: 'Plano Anual',     valor: 1199.00, rotulo: 'R$ 1.199,00',   remessas: 12 }
+window._r8PlanosAssinatura = {
+    mensal:    { nome: 'Plano Mensal',    valor: 119.90 },
+    semestral: { nome: 'Plano Semestral', valor: 659.00 },
+    anual:     { nome: 'Plano Anual',     valor: 1199.00 }
 };
-window._r8PlanoSel = '';
+window._r8PlanoEscolhido = null;
+window._r8OpcaoFrete = null;
 window._r8FreteAtual = null;
 window._r8EndCEP = null;
 
@@ -10910,7 +10849,7 @@ window._r8MostrarFrete = function(html){
     var box = document.getElementById('cadFreteResultado');
     if(!box) return;
     box.innerHTML = html;
-    box.style.display = 'block';
+    box.className = 'cad-frete ativo';
 };
 
 window._r8BuscarCEP = function(cepNum){
@@ -10929,13 +10868,6 @@ window._r8BuscarCEP = function(cepNum){
                 cidadeEl.value = (d.localidade||'') + ' / ' + (d.uf||'');
                 cidadeEl.readOnly = true;
             }
-            var resumoEnd = document.getElementById('chkEnderecoResumo');
-            if(resumoEnd){
-                var numEnd = (document.getElementById('numeroAssinante') || {}).value || '';
-                resumoEnd.textContent = '✓ ' + (d.logradouro || 'Endereço sem logradouro cadastrado') + ', ' + (numEnd || 'nº') + ' — ' + (d.localidade||'') + '/' + (d.uf||'');
-                resumoEnd.className = 'chk-endereco-resumo ok';
-            }
-            try { window._r8CalcularFrete(true); } catch(e){}
         })
         .catch(function(){
             window._r8EndCEP = null;
@@ -10948,177 +10880,123 @@ window._r8BuscarCEP = function(cepNum){
         });
 };
 
-window._r8Esc = function(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); };
+window._r8OpcoesDoProvedor = function(lista){
+    var porPreco = lista.slice().sort(function(a,b){ return a.valor - b.valor; });
+    var porPrazo = lista.slice().sort(function(a,b){ return (a.prazo - b.prazo) || (a.valor - b.valor); });
+    var econ = porPreco[0];
+    var exp = porPrazo[0];
+    var pad = porPreco.filter(function(o){ return o !== econ && o !== exp; })[0]
+        || porPreco.filter(function(o){ return o !== econ; })[0] || econ;
+    var fmt = function(p){ return p + (p === 1 ? ' dia útil' : ' dias úteis'); };
+    return [
+        { nome: 'Econômico', valor: econ.valor, prazo: fmt(econ.prazo) },
+        { nome: 'Padrão', valor: pad.valor, prazo: fmt(pad.prazo) },
+        { nome: 'Expresso', valor: exp.valor, prazo: fmt(exp.prazo) }
+    ];
+};
+
+window._r8CalcularFrete = async function(){
+    var cep = window._r8Digitos((document.getElementById('cepAssinante')||{}).value);
+    if(cep.length !== 8){ window._r8Aviso('Informe um CEP válido.'); return false; }
+    var end = window._r8EndCEP;
+    if(!end || end.cep !== cep){ window._r8Aviso('Aguarde o endereço do CEP ser localizado.'); return false; }
+    var cfg = window._r8FreteConfig || {};
+    window._r8OpcaoFrete = null;
+    window._r8OcultarPix();
+    var box = document.getElementById('cadFreteResultado');
+    if(box){ box.className = 'cad-frete ativo'; box.innerHTML = '<div class="cad-frete-titulo"><i class="fas fa-truck"></i> Consultando frete...</div>'; }
+    var opcoes = null;
+    if(cfg.workerUrl){
+        try {
+            var r = await fetch(cfg.workerUrl + '?cep=' + cep);
+            var d = await r.json();
+            if(r.ok && d.opcoes && d.opcoes.length) opcoes = window._r8OpcoesDoProvedor(d.opcoes);
+        } catch(e){ opcoes = null; }
+        if(!opcoes) window._r8Aviso('Não foi possível consultar o frete agora. Tente de novo.');
+    }
+    if(!opcoes){
+        var chave = window._r8SemAcento(end.cidade) + '-' + String(end.uf).toLowerCase();
+        opcoes = (cfg.porCidade || {})[chave] || cfg.opcoesPadrao || [];
+    }
+    window._r8FreteAtual = { cep: cep, end: end, opcoes: opcoes };
+    window._r8RenderFrete();
+    return true;
+};
+
+window._r8RenderFrete = function(){
+    var box = document.getElementById('cadFreteResultado');
+    var f = window._r8FreteAtual;
+    if(!box || !f) return;
+    var h = '<div class="cad-frete-titulo"><i class="fas fa-truck"></i> Escolha a entrega para ' + f.end.cidade + '/' + f.end.uf + '</div>';
+    f.opcoes.forEach(function(o, i){
+        h += '<button type="button" class="cad-opcao' + (window._r8OpcaoFrete === i ? ' ativo' : '') + '" data-idx="' + i + '"' + (o.valor == null ? ' disabled' : '') + '>'
+           + '<span class="cad-opcao-nome">' + o.nome + '</span>'
+           + '<span class="cad-opcao-prazo">Prazo: ' + (o.prazo || 'a confirmar') + '</span>'
+           + '<span class="cad-opcao-valor">' + (o.valor == null ? 'a confirmar' : window._r8Moeda(o.valor)) + '</span>'
+           + '</button>';
+    });
+    var pl = window._r8PlanoEscolhido ? window._r8PlanosAssinatura[window._r8PlanoEscolhido] : null;
+    var op = window._r8OpcaoFrete == null ? null : f.opcoes[window._r8OpcaoFrete];
+    if(pl && op && op.valor != null){
+        h += '<div class="cad-resumo">'
+           + '<div><span>Assinatura</span>' + pl.nome + ' · ' + window._r8Moeda(pl.valor) + '</div>'
+           + '<div><span>Frete</span>' + op.nome + ' · ' + window._r8Moeda(op.valor) + '</div>'
+           + '<div class="cad-total"><span>Total via PIX</span>' + window._r8Moeda(pl.valor + Number(op.valor)) + '</div>'
+           + '</div>';
+    }
+    box.innerHTML = h;
+    box.className = 'cad-frete ativo';
+    box.querySelectorAll('.cad-opcao').forEach(function(btn){
+        btn.onclick = function(){
+            window._r8OpcaoFrete = Number(btn.getAttribute('data-idx'));
+            window._r8RenderFrete();
+            window._r8OcultarPix();
+        };
+    });
+};
 
 window._r8OcultarPix = function(){
     var p = document.getElementById('cadPixArea');
     if(p) p.style.display = 'none';
 };
 
-window._r8OpcoesFrete = function(end){
-    // Mesma regra de cotação da loja BergWolf: tarifa-base por zona (UF) + peso.
-    // Peso estimado por remessa: 4 cervejas x 0,6 kg (cadastro do Clube).
-    var pesoKg = 4 * 0.6;
-    var uf = String(end.uf || '').toUpperCase();
-    var sudeste = ['SP','RJ','MG','ES'];
-    var centroOeste = ['MT','MS','GO','DF'];
-    var nordeste = ['BA','SE','AL','PE','PB','RN','CE','PI','MA'];
-    var norte = ['AC','AM','RR','RO','PA','AP','TO'];
-    var tabela = {
-        PR: { base: 18, porKg: 2.5, prazoPac: '5 a 7 dias úteis', prazoSedex: '3 dias úteis', prazoJadlog: '6 dias úteis', prazoRegional: '7 dias úteis' },
-        SC: { base: 22, porKg: 3.0, prazoPac: '6 a 8 dias úteis', prazoSedex: '3 dias úteis', prazoJadlog: '6 dias úteis', prazoRegional: '7 dias úteis' },
-        RS: { base: 28, porKg: 3.5, prazoPac: '7 a 9 dias úteis', prazoSedex: '4 dias úteis', prazoJadlog: '7 dias úteis', prazoRegional: '8 dias úteis' },
-        SP: { base: 32, porKg: 4.0, prazoPac: '7 a 9 dias úteis', prazoSedex: '3 dias úteis', prazoJadlog: '6 dias úteis', prazoRegional: '7 dias úteis' }
-    };
-    var zona = tabela[uf];
-    if(!zona){
-        if(sudeste.indexOf(uf) > -1) zona = { base: 36, porKg: 4.5, prazoPac: '8 a 10 dias úteis', prazoSedex: '4 dias úteis', prazoJadlog: '7 dias úteis', prazoRegional: '9 dias úteis' };
-        else if(centroOeste.indexOf(uf) > -1) zona = { base: 40, porKg: 5.0, prazoPac: '9 a 11 dias úteis', prazoSedex: '5 dias úteis', prazoJadlog: '8 dias úteis', prazoRegional: '10 dias úteis' };
-        else if(nordeste.indexOf(uf) > -1) zona = { base: 52, porKg: 6.0, prazoPac: '10 a 13 dias úteis', prazoSedex: '6 dias úteis', prazoJadlog: '9 dias úteis', prazoRegional: '12 dias úteis' };
-        else if(norte.indexOf(uf) > -1) zona = { base: 60, porKg: 7.0, prazoPac: '12 a 16 dias úteis', prazoSedex: '7 dias úteis', prazoJadlog: '11 dias úteis', prazoRegional: '14 dias úteis' };
-        else zona = { base: 36, porKg: 4.5, prazoPac: '8 a 10 dias úteis', prazoSedex: '4 dias úteis', prazoJadlog: '7 dias úteis', prazoRegional: '9 dias úteis' };
-    }
-    var base = zona.base + Math.max(0, pesoKg - 2) * zona.porKg;
-    var arred = function(v){ return Math.round(v * 100) / 100; };
-    return [
-        { nome: 'PAC', transportadora: 'Correios', prazo: 'até ' + zona.prazoPac, valor: arred(base) },
-        { nome: 'SEDEX', transportadora: 'Correios', prazo: 'até ' + zona.prazoSedex, valor: arred(base * 1.9) },
-        { nome: 'Jadlog Package', transportadora: 'Jadlog', prazo: 'até ' + zona.prazoJadlog, valor: arred(base * 1.24) },
-        { nome: 'Expresso São Miguel', transportadora: 'Expresso São Miguel', prazo: 'até ' + zona.prazoRegional, valor: arred(base * 1.12) }
+window._r8DadosCadastro = function(){
+    var g = function(id){ var el = document.getElementById(id); return el ? el.value.trim() : ''; };
+    var nome = g('nomeAssinante'), cpf = g('cpfAssinante'), cel = g('celularAssinante'),
+        cep = g('cepAssinante'), cidade = g('cidadeAssinante'), rua = g('ruaAssinante'),
+        num = g('numeroAssinante'), bairro = g('bairroAssinante');
+    var checks = [
+        ['nomeAssinante', nome.length >= 3, 'Nome completo'],
+        ['cpfAssinante', window._r8Digitos(cpf).length === 11, 'CPF'],
+        ['cepAssinante', window._r8Digitos(cep).length === 8, 'CEP'],
+        ['cidadeAssinante', cidade.length > 0, 'Cidade/UF'],
+        ['ruaAssinante', rua.length > 0, 'Rua/Avenida'],
+        ['numeroAssinante', num.length > 0, 'Número'],
+        ['bairroAssinante', bairro.length > 0, 'Bairro']
     ];
-};
-
-window._r8ConsultarBackend = function(cep){
-    var url = (window._r8Backend || {}).url;
-    if(!url) return Promise.reject(new Error('sem backend'));
-    return fetch(url + '?action=frete&destino=' + cep)
-        .then(function(r){ return r.json(); })
-        .then(function(d){
-            var lista = ((d && d.opcoes) || []).map(function(o){
-                return { nome: String(o.nome || 'Entrega'), valor: Number(o.valor), prazo: String(o.prazo || '') };
-            }).filter(function(o){ return isFinite(o.valor) && o.valor >= 0; });
-            if(!lista.length) throw new Error('sem opções');
-            return lista;
-        });
-};
-
-window._r8RenderFrete = function(res, end){
-    var local = window._r8Esc(end.cidade) + '/' + window._r8Esc(end.uf);
-    if(!res.opcoes.length){
-        window._r8MostrarFrete('<div class="chk-endereco-resumo ok">Frete para ' + local + ': a confirmar pelo WhatsApp</div>');
-    } else {
-        var p = (window._r8Planos || {})[window._r8PlanoSel];
-        var n = p ? (p.remessas || 1) : 1;
-        var h = '<div class="chk-secao"><i class="fas fa-truck-fast"></i> Escolha a Transportadora</div>';
-        res.opcoes.forEach(function(o, i){
-            var valor = p ? o.valor * n : o.valor;
-            var sub = (o.transportadora ? window._r8Esc(o.transportadora) + ' · ' : '') + window._r8Esc(o.prazo);
-            h += '<div class="chk-transp-opcao' + (res.escolha === i ? ' selecionada' : '') + '" data-i="' + i + '" onclick="window._r8EscolherFrete(' + i + ')">'
-               + '<div class="chk-transp-radio"></div>'
-               + '<div class="chk-transp-icone"><i class="fas fa-box"></i></div>'
-               + '<div class="chk-transp-info"><strong>' + window._r8Esc(o.nome) + '</strong><span>' + sub + '</span></div>'
-               + '<div class="chk-transp-preco">' + window._r8Moeda(valor) + '</div>'
-               + '</div>';
-        });
-        window._r8MostrarFrete(h);
-    }
-    window._r8AtualizarTotal();
-};
-
-// Consulta o frete: backend (SEDEX/PAC/Expresso) e, se indisponível, a tabela regional.
-window._r8CalcularFrete = function(silencioso){
-    var aviso = silencioso ? function(){} : window._r8Aviso;
-    var cep = window._r8Digitos((document.getElementById('cepAssinante')||{}).value);
-    if(cep.length !== 8){ aviso('Informe um CEP válido.'); return null; }
-    var end = window._r8EndCEP;
-    if(!end || end.cep !== cep){ aviso('Aguarde o endereço do CEP ser localizado.'); return null; }
-    var res = { cep: cep, opcoes: [], escolha: null, valor: null, nome: '', prazo: '', pendente: true };
-    window._r8FreteAtual = res;
-    window._r8OcultarPix();
-    window._r8MostrarFrete('<i class="fas fa-truck"></i> Consultando frete para ' + window._r8Esc(end.cidade) + '/' + window._r8Esc(end.uf) + '…');
-    window._r8AtualizarTotal();
-    window._r8ConsultarBackend(cep)
-        .catch(function(){ return window._r8OpcoesFrete(end); })
-        .then(function(opcoes){
-            if(window._r8FreteAtual !== res) return; // CEP mudou durante a consulta
-            res.opcoes = opcoes;
-            res.pendente = false;
-            window._r8RenderFrete(res, end);
-            if(res.opcoes.length) window._r8EscolherFrete(0);
-        });
-    return res;
-};
-
-// Registra o pedido na planilha de assinantes (envio silencioso).
-window._r8SalvarAssinatura = function(d){
-    var url = (window._r8Backend || {}).url;
-    if(!url) return;
-    var body = JSON.stringify({
-        acao: 'assinatura', data: new Date().toISOString(),
-        plano: d.plano.nome, nome: d.nome, cpf: d.cpf, celular: d.cel,
-        cep: d.cep, cidade: d.cidade, rua: d.rua, numero: d.num, bairro: d.bairro,
-        frete_modalidade: d.frete.nome || '', frete_por_envio: d.frete.valor,
-        remessas: d.remessas, frete_total: d.freteTotal, total: d.total
+    var faltas = [], primeiro = null;
+    checks.forEach(function(c){
+        var el = document.getElementById(c[0]);
+        if(el) el.classList.toggle('cad-erro', !c[1]);
+        if(!c[1]){ faltas.push(c[2]); if(!primeiro) primeiro = el; }
     });
-    fetch(url, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: body }).catch(function(){});
-};
-
-window._r8EscolherFrete = function(i){
-    var f = window._r8FreteAtual;
-    if(!f || !f.opcoes || !f.opcoes[i]) return;
-    f.escolha = i;
-    f.valor = f.opcoes[i].valor;
-    f.nome = f.opcoes[i].nome;
-    f.prazo = f.opcoes[i].prazo;
-    document.querySelectorAll('#cadFreteResultado .chk-transp-opcao').forEach(function(l){
-        l.classList.toggle('selecionada', l.getAttribute('data-i') === String(i));
-    });
-    var bp = document.getElementById('btnGerarPix'); if(bp) bp.disabled = false;
-    window._r8OcultarPix();
-    window._r8AtualizarTotal();
-};
-
-window._r8TotalAssinatura = function(){
-    var p = (window._r8Planos || {})[window._r8PlanoSel];
-    if(!p) return null;
-    var f = window._r8FreteAtual;
-    var temFrete = !!(f && f.valor != null);
-    var n = p.remessas || 1;
-    var freteTotal = temFrete ? Math.round(f.valor * n * 100) / 100 : null;
-    return {
-        plano: p,
-        frete: temFrete ? f.valor : null,
-        remessas: n,
-        freteTotal: freteTotal,
-        total: temFrete ? Math.round((p.valor + freteTotal) * 100) / 100 : null,
-        semOpcoes: !!(f && !f.pendente && (!f.opcoes || !f.opcoes.length))
-    };
-};
-
-window._r8AtualizarTotal = function(){
-    var box = document.getElementById('cadTotal');
-    if(!box) return;
-    var t = window._r8TotalAssinatura();
-    if(!t){ box.style.display = 'none'; box.innerHTML = ''; return; }
-    var f = window._r8FreteAtual;
-    var linhaFrete, linhaTotal;
-    if(t.frete != null){
-        linhaFrete = '<b>' + window._r8Moeda(t.freteTotal) + '</b><br><small>' + t.remessas + (t.remessas > 1 ? ' remessas' : ' remessa') + ' · ' + window._r8Esc(f.nome) + '</small>';
-        linhaTotal = window._r8Moeda(t.total);
-    } else if(f && f.pendente){
-        linhaFrete = '<b>consultando…</b>';
-        linhaTotal = window._r8Moeda(t.plano.valor) + ' + frete';
-    } else if(t.semOpcoes){
-        linhaFrete = '<b>a confirmar pelo WhatsApp</b>';
-        linhaTotal = window._r8Moeda(t.plano.valor) + ' + frete';
-    } else {
-        linhaFrete = '<b>escolha uma opção</b>';
-        linhaTotal = window._r8Moeda(t.plano.valor) + ' + frete';
+    if(faltas.length){
+        window._r8Aviso('Preencha: ' + faltas.join(', ') + '.');
+        if(primeiro) primeiro.focus();
+        return null;
     }
-    box.innerHTML = '<div class="linha"><span>Subtotal</span><span>' + window._r8Moeda(t.plano.valor) + '</span></div>'
-        + '<div class="linha"><span>Frete</span><span>' + linhaFrete + '</span></div>'
-        + '<div class="linha total"><span>Total</span><span>' + linhaTotal + '</span></div>';
-    box.style.display = 'block';
+    var plano = window._r8PlanoEscolhido ? window._r8PlanosAssinatura[window._r8PlanoEscolhido] : null;
+    if(!plano){ window._r8Aviso('Escolha um plano na seção Clube do Assinante.'); return null; }
+    var cepDig = window._r8Digitos(cep);
+    if(!window._r8FreteAtual || window._r8FreteAtual.cep !== cepDig){
+        window._r8Aviso('Clique em Recalcular Frete antes de continuar.');
+        return null;
+    }
+    if(window._r8OpcaoFrete == null){ window._r8Aviso('Escolha uma opção de entrega.'); return null; }
+    var opcao = window._r8FreteAtual.opcoes[window._r8OpcaoFrete];
+    var total = opcao.valor == null ? null : plano.valor + Number(opcao.valor);
+    return { nome: nome, cpf: cpf, cel: cel, cep: cep, cidade: cidade, rua: rua, num: num, bairro: bairro,
+             plano: plano, opcao: opcao, total: total };
 };
 
 window._r8GerarPix = function(){
@@ -11126,18 +11004,19 @@ window._r8GerarPix = function(){
     if(!d) return;
     var box = document.getElementById('cadPixArea');
     if(!box) return;
-    var aConfirmar = d.frete.valor == null;
-    var linhaFrete = aConfirmar ? '<b>a confirmar</b>'
-        : window._r8Esc(d.frete.nome) + (d.frete.prazo ? ' (' + window._r8Esc(d.frete.prazo) + ')' : '') + '<br><small>' + d.remessas + (d.remessas > 1 ? ' remessas' : ' remessa') + ' × ' + window._r8Moeda(d.frete.valor) + '</small> <b>' + window._r8Moeda(d.freteTotal) + '</b>';
-    box.innerHTML = '<div class="chk-resumo-totais">'
-        + '<div class="linha"><span>' + window._r8Esc(d.plano.nome) + '</span><b>' + window._r8Moeda(d.plano.valor) + '</b></div>'
-        + '<div class="linha"><span>Frete</span><span>' + linhaFrete + '</span></div>'
-        + '<div class="linha total"><span>' + (aConfirmar ? 'Valor da assinatura' : 'Total a pagar') + '</span><span>' + window._r8Moeda(aConfirmar ? d.plano.valor : d.total) + '</span></div>'
+    var frete = d.opcao.valor == null ? 'a confirmar' : window._r8Moeda(d.opcao.valor);
+    var total = d.total == null ? 'a confirmar' : window._r8Moeda(d.total);
+    box.innerHTML = '<h4>Pagamento via PIX</h4>'
+        + '<div class="cad-resumo">'
+        +   '<div><span>Assinatura</span><b>' + d.plano.nome + ' · ' + window._r8Moeda(d.plano.valor) + '</b></div>'
+        +   '<div><span>Entrega (' + d.opcao.nome + ')</span><b>' + frete + '</b></div>'
+        +   '<div><span>Prazo</span><b>' + (d.opcao.prazo || 'a confirmar') + '</b></div>'
+        +   '<div class="cad-total"><span>Total a pagar</span><b>' + total + '</b></div>'
         + '</div>'
-        + '<div class="pix-copia-cola">52.013.107/0001-78</div>'
-        + '<p style="font-size:13px;color:#7a6a5a;margin-bottom:8px">' + (aConfirmar ? 'Frete a confirmar pelo WhatsApp. ' : '') + 'Após o pagamento, envie o pedido pelo WhatsApp para confirmação.</p>'
-        + '<button type="button" class="btn-checkout" style="background:var(--dark);margin-bottom:10px" id="btnCopiarPixCad">Copiar chave</button>'
-        + '<button type="button" class="btn-checkout" id="btnEnviarPedidoCad">Enviar pedido no WhatsApp</button>';
+        + '<div class="chave-pix">52.013.107/0001-78</div>'
+        + '<p class="cad-pix-texto">Após o pagamento, envie o pedido pelo WhatsApp para confirmação.</p>'
+        + '<button type="button" class="btn-copiar" id="btnCopiarPixCad">Copiar chave</button>'
+        + '<button type="button" class="cad-btn cad-btn-principal" id="btnEnviarPedidoCad">Enviar pedido no WhatsApp</button>';
     box.style.display = 'block';
     var bc = document.getElementById('btnCopiarPixCad');
     if(bc) bc.onclick = function(){
@@ -11150,54 +11029,41 @@ window._r8GerarPix = function(){
 window._r8EnviarPedido = function(){
     var d = window._r8DadosCadastro();
     if(!d) return;
-    var txtTotal = d.total == null ? (window._r8Moeda(d.plano.valor) + ' + frete a confirmar') : window._r8Moeda(d.total);
-    var msg = '🍺 NOVO PEDIDO - ROTA 8 CONFRARIA 🍺\n\n'
-        + '📦 PLANO: ' + d.plano.nome + ' - ' + window._r8Moeda(d.plano.valor) + '\n\n'
+    var frete = d.opcao.valor == null ? 'a confirmar' : window._r8Moeda(d.opcao.valor);
+    var total = d.total == null ? 'a confirmar' : window._r8Moeda(d.total);
+    var msg = '🍺 NOVA ASSINATURA - ROTA 8 CONFRARIA 🍺\n\n'
         + '📋 DADOS:\nNome: ' + d.nome + '\nCPF: ' + d.cpf + '\nCelular/WhatsApp: ' + (d.cel || 'não informado') + '\n\n'
         + '📍 ENTREGA:\n' + d.rua + ', ' + d.num + ' - ' + d.bairro + ', ' + d.cidade + ' - CEP: ' + d.cep + '\n\n'
-        + '🚚 Frete: ' + window._r8TxtFrete(d) + '\n💰 TOTAL: ' + txtTotal + '\n💳 Pagamento: PIX 52.013.107/0001-78';
-    window._r8SalvarAssinatura(d);
+        + '🧾 PEDIDO:\nAssinatura: ' + d.plano.nome + ' (' + window._r8Moeda(d.plano.valor) + ')\n'
+        + 'Entrega: ' + d.opcao.nome + ' - ' + frete + ' - prazo: ' + (d.opcao.prazo || 'a confirmar') + '\n'
+        + 'Total: ' + total + '\n\n'
+        + '💳 Pagamento: PIX 52.013.107/0001-78';
     window.open('https://wa.me/5547992087958?text=' + encodeURIComponent(msg), '_blank');
-};
-
-window._r8SelectPlano = function(){
-    var P = window._r8Planos || {}, sel = window._r8PlanoSel || '';
-    var h = '<select id="planoAssinante"><option value=""' + (sel ? '' : ' selected') + ' disabled>Escolha o plano *</option>';
-    Object.keys(P).forEach(function(k){
-        h += '<option value="' + k + '"' + (k === sel ? ' selected' : '') + '>' + P[k].nome + ' — ' + P[k].rotulo + '</option>';
-    });
-    return h + '</select>';
 };
 
 window._r8HtmlCadastro = function(){
     return [
-        '<div class="checkout-box cad-assinante">',
-        '  <h3 class="chk-titulo"><i class="fas fa-clipboard-list"></i> CADASTRO ASSINANTE</h3>',
-        '  <div class="chk-secao"><i class="fas fa-beer"></i> Plano</div>',
-        '  ' + window._r8SelectPlano(),
-        '  <div class="chk-secao"><i class="fas fa-user"></i> Dados Pessoais</div>',
-        '  <input type="text" id="nomeAssinante" placeholder="Nome completo *" autocomplete="name">',
-        '  <div class="chk-linha-dupla">',
-        '    <input type="text" id="cpfAssinante" placeholder="CPF *" inputmode="numeric">',
-        '    <input type="text" id="celularAssinante" placeholder="Celular/WhatsApp" inputmode="tel">',
+        '<div class="cad-wrap">',
+        '  <h2 class="cad-titulo"><i class="fas fa-clipboard-list"></i> FINALIZAR ASSINATURA</h2>',
+        '  <div class="cad-secao"><i class="fas fa-user"></i> Dados pessoais</div>',
+        '  <div class="cad-grid">',
+        '    <div class="cad-campo cad-full"><input id="nomeAssinante" type="text" placeholder="Nome completo *" autocomplete="name"></div>',
+        '    <div class="cad-campo cad-c5"><input id="cpfAssinante" type="text" placeholder="CPF *" inputmode="numeric"></div>',
+        '    <div class="cad-campo cad-c5"><input id="celularAssinante" type="text" placeholder="Celular/WhatsApp" inputmode="tel"></div>',
         '  </div>',
-        '  <div class="chk-secao"><i class="fas fa-location-dot"></i> Endereço de Entrega</div>',
-        '  <div class="chk-linha-dupla">',
-        '    <input type="text" id="cepAssinante" placeholder="CEP *" inputmode="numeric" autocomplete="postal-code">',
-        '    <input type="text" id="cidadeAssinante" placeholder="Cidade / UF" readonly>',
+        '  <div class="cad-secao"><i class="fas fa-location-dot"></i> Endereço de entrega</div>',
+        '  <div class="cad-grid">',
+        '    <div class="cad-campo cad-c4"><input id="cepAssinante" type="text" placeholder="CEP *" inputmode="numeric" autocomplete="postal-code"></div>',
+        '    <div class="cad-campo cad-c6"><input id="cidadeAssinante" type="text" placeholder="Cidade / UF" readonly></div>',
+        '    <div class="cad-campo cad-full"><input id="ruaAssinante" type="text" placeholder="Rua / Avenida *"></div>',
+        '    <div class="cad-campo cad-c4"><input id="numeroAssinante" type="text" placeholder="Número *" inputmode="numeric"></div>',
+        '    <div class="cad-campo cad-c6"><input id="bairroAssinante" type="text" placeholder="Bairro *"></div>',
         '  </div>',
-        '  <input type="text" id="ruaAssinante" placeholder="Rua / Avenida *">',
-        '  <div class="chk-linha-dupla">',
-        '    <input type="text" id="numeroAssinante" placeholder="Número *" inputmode="numeric">',
-        '    <input type="text" id="bairroAssinante" placeholder="Bairro *">',
-        '  </div>',
-        '  <div id="chkEnderecoResumo" class="chk-endereco-resumo"></div>',
-        '  <button type="button" class="btn-checkout btn-frete" id="btnRecalcularFrete"><i class="fas fa-truck-fast"></i> Recalcular Frete</button>',
-        '  <div id="cadFreteResultado" class="chk-transportadoras" aria-live="polite" style="display:none"></div>',
-        '  <div id="cadTotal" class="chk-resumo-totais" aria-live="polite" style="display:none"></div>',
-        '  <button type="button" id="btnGerarPix" class="btn-checkout" disabled>Gerar PIX para pagamento</button>',
-        '  <div id="cadPixArea" style="display:none"></div>',
-        '  <button type="button" id="btnCancelarCadastro" class="loja-fechar" style="display:block;margin:10px auto 0">Cancelar</button>',
+        '  <div id="cadFreteResultado" class="cad-frete" aria-live="polite"></div>',
+        '  <button type="button" id="btnRecalcularFrete" class="cad-btn"><i class="fas fa-truck"></i> Recalcular Frete</button>',
+        '  <button type="button" id="btnGerarPix" class="cad-btn cad-btn-principal">Gerar PIX para pagamento</button>',
+        '  <div id="cadPixArea" class="pix-area" style="display:none"></div>',
+        '  <button type="button" id="btnCancelarCadastro" class="cad-cancelar">Cancelar</button>',
         '</div>'
     ].join('\n');
 };
@@ -11206,28 +11072,17 @@ window._r8LigarCadastro = function(){
     var cpfEl = document.getElementById('cpfAssinante');
     var celEl = document.getElementById('celularAssinante');
     var cepEl = document.getElementById('cepAssinante');
-    var plEl = document.getElementById('planoAssinante');
     if(cpfEl) window._aplicarMascaraCPF(cpfEl);
     if(celEl) window._aplicarMascaraTelefone(celEl);
-    if(plEl) plEl.onchange = function(){
-        window._r8PlanoSel = this.value;
-        this.classList.remove('cad-erro');
-        window._r8OcultarPix();
-        window._r8AtualizarTotal();
-    };
     if(cepEl){
         cepEl.addEventListener('input', function(){
             var v = window._r8Digitos(this.value).slice(0,8);
             this.value = v.length > 5 ? v.slice(0,5) + '-' + v.slice(5) : v;
             window._r8FreteAtual = null;
+            window._r8OpcaoFrete = null;
             var box = document.getElementById('cadFreteResultado');
-            if(box){ box.style.display = 'none'; box.innerHTML = ''; }
-            var resumoCep = document.getElementById('chkEnderecoResumo');
-            if(resumoCep){ resumoCep.textContent = ''; resumoCep.className = 'chk-endereco-resumo'; }
-            var bpx = document.getElementById('btnGerarPix'); if(bpx) bpx.disabled = true;
-            var pix = document.getElementById('cadPixArea');
-            if(pix) pix.style.display = 'none';
-            window._r8AtualizarTotal();
+            if(box){ box.className = 'cad-frete'; box.innerHTML = ''; }
+            window._r8OcultarPix();
             if(v.length === 8) window._r8BuscarCEP(v);
         });
     }
@@ -11237,7 +11092,6 @@ window._r8LigarCadastro = function(){
     if(b2) b2.onclick = function(){ window._r8GerarPix(); };
     var b3 = document.getElementById('btnCancelarCadastro');
     if(b3) b3.onclick = function(){ if(window.fecharModal) window.fecharModal(); };
-    window._r8AtualizarTotal();
 };
 
 window.enviarParaWhatsApp=function(){
