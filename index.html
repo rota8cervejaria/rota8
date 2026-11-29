@@ -26,7 +26,7 @@
     // aparelhos (link, app, qualquer celular/tablet), assim que tiverem
     // internet — sem nenhuma ação do usuário.
     // ══════════════════════════════════════════════════════════════════
-    window.R8_BUILD = '2026-11-28-2';
+    window.R8_BUILD = '2026-11-29-1';
     (function() {
         var buildVisto = null;
         try { buildVisto = localStorage.getItem('r8_build_visto'); } catch(e){}
@@ -10822,13 +10822,21 @@ window.gerarPDFFichaLayout=gerarPDFFichaLayout;
 // Sempre são 3 opções. porCidade (opcional) usa a chave "cidade-uf" sem acento, em minúsculo.
 window._r8FreteConfig = {
     // URL do Cloudflare Worker (frete-worker.js). Ex.: 'https://rota8-frete.SEU-USUARIO.workers.dev/frete'
-    workerUrl: '',
+    workerUrl: 'https://rota8-frete.joacir-rodriguess.workers.dev',
     opcoesPadrao: [
         { nome: 'Econômico', valor: null, prazo: null },
         { nome: 'Padrão',    valor: null, prazo: null },
         { nome: 'Expresso',   valor: null, prazo: null }
     ],
-    porCidade: {}
+    porCidade: {},
+    // TABELA DE FRETE POR REGIÃO (sem Worker). Preencha valor (R$) e prazo (texto).
+    // Ex.: econ: { valor: 29.90, prazo: '7 a 10 dias úteis' }
+    regioes: { SC: 'sul', PR: 'sul', RS: 'sul', SP: 'sudeste', RJ: 'sudeste', MG: 'sudeste', ES: 'sudeste' },
+    tabelaRegioes: {
+        sul:      { econ: { valor: null, prazo: null }, pad: { valor: null, prazo: null }, exp: { valor: null, prazo: null } },
+        sudeste:  { econ: { valor: null, prazo: null }, pad: { valor: null, prazo: null }, exp: { valor: null, prazo: null } },
+        outras:   { econ: { valor: null, prazo: null }, pad: { valor: null, prazo: null }, exp: { valor: null, prazo: null } }
+    }
 };
 window._r8PlanosAssinatura = {
     mensal:    { nome: 'Plano Mensal',    valor: 119.90 },
@@ -10880,19 +10888,79 @@ window._r8BuscarCEP = function(cepNum){
         });
 };
 
+// FRETE PELO CEP DE DESTINO (sem Worker, sem Melhor Envio).
+// Calcula a distância entre a origem (Porto Belo) e o CEP de destino e aplica a regra abaixo.
+// REGRA DE EXEMPLO: confirmar valores antes de publicar.
+// valor = base + porKm × km rodado + porKg × kg acima de 1 kg
+window._r8Origem = { lat: -27.1581, lon: -48.5536 };
+window._r8ParamsFrete = {
+    // ativo: false = mostra "a confirmar" (valores de exemplo não são usados). Trocar para true só com a regra real.
+    ativo: false,
+    pesoKg: 2.2,
+    fatorRota: 1.3,
+    opcoes: {
+        econ: { nome: 'PAC', base: 15, porKm: 0.04, porKg: 2, prazoBase: 2, prazoKm: 120 },
+        pad:  { nome: 'Expresso São Miguel', base: 20, porKm: 0.07, porKg: 3, prazoBase: 1, prazoKm: 200 },
+        exp:  { nome: 'SEDEX', base: 35, porKm: 0.12, porKg: 4, prazoBase: 1, prazoKm: 350 }
+    }
+};
+// Capitais de cada UF: usadas só se a consulta do CEP falhar (resultado aproximado).
+window._r8CapitaisUF = {
+    AC:[-9.9754,-67.8249], AL:[-9.6658,-35.7353], AP:[0.0389,-51.0664], AM:[-3.1190,-60.0217],
+    BA:[-12.9714,-38.5014], CE:[-3.7319,-38.5267], DF:[-15.7939,-47.8828], ES:[-20.3155,-40.3128],
+    GO:[-16.6869,-49.2648], MA:[-2.5307,-44.3068], MT:[-15.6014,-56.0979], MS:[-20.4697,-54.6201],
+    MG:[-19.9167,-43.9345], PA:[-1.4558,-48.4902], PB:[-7.1195,-34.8450], PR:[-25.4284,-49.2733],
+    PE:[-8.0476,-34.8770], PI:[-5.0892,-42.8019], RJ:[-22.9068,-43.1729], RN:[-5.7945,-35.2110],
+    RS:[-30.0346,-51.2177], RO:[-8.7612,-63.9039], RR:[2.8235,-60.6758], SC:[-27.5954,-48.5480],
+    SP:[-23.5505,-46.6333], SE:[-10.9472,-37.0731], TO:[-10.1689,-48.3317]
+};
+
+window._r8Distancia = function(a, b){
+    var R = 6371, rad = function(x){ return x * Math.PI / 180; };
+    var dLat = rad(b.lat - a.lat), dLon = rad(b.lon - a.lon);
+    var h = Math.sin(dLat/2) * Math.sin(dLat/2)
+        + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLon/2) * Math.sin(dLon/2);
+    return 2 * R * Math.asin(Math.sqrt(h));
+};
+
+window._r8LocalizarCEP = async function(cep, end){
+    try {
+        var r = await fetch('https://brasilapi.com.br/api/cep/v2/' + cep);
+        var d = await r.json();
+        var c = d.location && d.location.coordinates;
+        if(r.ok && c && c.latitude && c.longitude) return { lat: Number(c.latitude), lon: Number(c.longitude) };
+    } catch(e){}
+    var cap = window._r8CapitaisUF[end.uf];
+    return cap ? { lat: cap[0], lon: cap[1] } : null;
+};
+
+window._r8CalcularPorDistancia = async function(cep, end){
+    var dest = await window._r8LocalizarCEP(cep, end);
+    if(!dest) return null;
+    var P = window._r8ParamsFrete;
+    var km = window._r8Distancia(window._r8Origem, dest) * P.fatorRota;
+    var kgExtra = Math.max(0, P.pesoKg - 1);
+    var calc = function(k){
+        var o = P.opcoes[k];
+        if(!P.ativo) return { nome: o.nome, valor: null, prazo: null };
+        var valor = Math.round((o.base + o.porKm * km + o.porKg * kgExtra) * 100) / 100;
+        var dias = Math.max(1, o.prazoBase + Math.round(km / o.prazoKm));
+        return { nome: o.nome, valor: valor, prazo: dias + (dias === 1 ? ' dia útil' : ' dias úteis') };
+    };
+    return [calc('econ'), calc('pad'), calc('exp')];
+};
+
 window._r8OpcoesDoProvedor = function(lista){
-    var porPreco = lista.slice().sort(function(a,b){ return a.valor - b.valor; });
-    var porPrazo = lista.slice().sort(function(a,b){ return (a.prazo - b.prazo) || (a.valor - b.valor); });
-    var econ = porPreco[0];
-    var exp = porPrazo[0];
-    var pad = porPreco.filter(function(o){ return o !== econ && o !== exp; })[0]
-        || porPreco.filter(function(o){ return o !== econ; })[0] || econ;
-    var fmt = function(p){ return p + (p === 1 ? ' dia útil' : ' dias úteis'); };
-    return [
-        { nome: 'Econômico', valor: econ.valor, prazo: fmt(econ.prazo) },
-        { nome: 'Padrão', valor: pad.valor, prazo: fmt(pad.prazo) },
-        { nome: 'Expresso', valor: exp.valor, prazo: fmt(exp.prazo) }
-    ];
+    // Mostra as opções da Jadlog, da mais barata para a mais cara. PAC e SEDEX (Correios) entram depois, quando a conta tiver os Correios ativos.
+    var jad = lista.filter(function(o){ return /jadlog/i.test(o.transportadora || ''); })
+        .sort(function(a, b){ return a.valor - b.valor; });
+    return jad.map(function(o){
+        return {
+            nome: 'Jadlog' + (o.servico ? ' ' + o.servico : ''),
+            valor: o.valor,
+            prazo: o.prazo + (o.prazo === 1 ? ' dia útil' : ' dias úteis')
+        };
+    });
 };
 
 window._r8CalcularFrete = async function(){
@@ -10910,13 +10978,27 @@ window._r8CalcularFrete = async function(){
         try {
             var r = await fetch(cfg.workerUrl + '?cep=' + cep);
             var d = await r.json();
-            if(r.ok && d.opcoes && d.opcoes.length) opcoes = window._r8OpcoesDoProvedor(d.opcoes);
+            if(r.ok && d.opcoes && d.opcoes.length){
+                var jad = window._r8OpcoesDoProvedor(d.opcoes);
+                if(jad.length) opcoes = jad;
+            }
         } catch(e){ opcoes = null; }
         if(!opcoes) window._r8Aviso('Não foi possível consultar o frete agora. Tente de novo.');
     }
     if(!opcoes){
+        try { opcoes = await window._r8CalcularPorDistancia(cep, end); } catch(e){ opcoes = null; }
+    }
+    if(!opcoes){
         var chave = window._r8SemAcento(end.cidade) + '-' + String(end.uf).toLowerCase();
-        opcoes = (cfg.porCidade || {})[chave] || cfg.opcoesPadrao || [];
+        var regiao = (cfg.regioes || {})[end.uf] || 'outras';
+        var t = (cfg.tabelaRegioes || {})[regiao];
+        if((cfg.porCidade || {})[chave]) opcoes = cfg.porCidade[chave];
+        else if(t) opcoes = [
+            { nome: 'Econômico', valor: t.econ.valor, prazo: t.econ.prazo },
+            { nome: 'Padrão', valor: t.pad.valor, prazo: t.pad.prazo },
+            { nome: 'Expresso', valor: t.exp.valor, prazo: t.exp.prazo }
+        ];
+        else opcoes = cfg.opcoesPadrao || [];
     }
     window._r8FreteAtual = { cep: cep, end: end, opcoes: opcoes };
     window._r8RenderFrete();
