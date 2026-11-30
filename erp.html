@@ -28,7 +28,7 @@
     // aparelhos (link, app, qualquer celular/tablet), assim que tiverem
     // internet — sem nenhuma ação do usuário.
     // ══════════════════════════════════════════════════════════════════
-    window.R8_BUILD = '2026-11-21-25';
+    window.R8_BUILD = '2026-11-30-2';
     // Endereço público do sistema (usado nos QR Codes de lote, barril, equipamento e câmara fria). Para trocar de domínio, altere só esta linha.
     window.R8_URL_PUBLICA = 'https://rota8cervejaria.com.br';
     // Data de hoje (AAAA-MM-DD) no horário LOCAL — toISOString() usa UTC e, depois das 21h no Brasil, devolvia amanhã.
@@ -106,7 +106,7 @@
     <script>
     (function(){
         var p = new URLSearchParams(window.location.search);
-        if(p.get('lote') || p.get('estilo')) {
+        if(p.get('lote') || p.get('estilo') || p.get('cerveja')) {
             // Injetar CSS de forma segura via createElement (document.write é obsoleto e pode bloquear parser)
             var s = document.createElement('style');
             s.textContent = '#landingPageContent,#mainHeader{display:none!important}';
@@ -2780,6 +2780,35 @@ window.estilosData={
         caracteristicas:'Base de malte Pilsen boêmio de baixa cor e sabor delicado. Água muito mole — fundamental para o perfil suave e sem aspereza. Lúpulo Saaz (Žatec) como protagonista — herbal, floral e levemente picante. Fermentação lager lenta e fria. Filtração brilhante. Carbonatação moderada a alta.',
         sensorial:'Aroma floral e herbal refinado de lúpulo Saaz com malte Pilsen delicado e levemente adocicado. Sabor equilibrado com amargor limpo, pronunciado e persistente — o mais amargo entre as lagers clássicas. Final seco, herbal e longo. Extraordinária limpidez. A referência absoluta em elegância e equilíbrio.'
     }
+};
+// Harmonização sugerida por estilo (usada na página pública do rótulo, ?cerveja=).
+// Mesmas chaves do estilosData. Texto para revisão do Mestre Cervejeiro.
+window._r8HarmonizacaoEstilo={
+    'golden-ale':'Saladas, frango grelhado, peixes brancos, frutos do mar e queijos leves como ricota e minas frescal.',
+    'english-ipa':'Peixe empanado com batatas fritas, carnes assadas, hambúrguer e queijos curados como o cheddar.',
+    'dark-mild':'Carnes assadas, embutidos, tortas salgadas, queijos suaves e sobremesas com caramelo.',
+    'oatmeal-stout':'Sobremesas de chocolate, brownie, sorvete de creme, ostras e carnes defumadas.',
+    'barleywine':'Queijos azuis e curados, cordeiro, carnes de caça e sobremesas com frutas secas. Ótima para degustar ao final da refeição.',
+    'irish-red-ale':'Carnes grelhadas, ensopados, hambúrguer, linguiças e queijos de média maturação.',
+    'dry-stout':'Ostras, frutos do mar, carnes assadas, ensopados e sobremesas de chocolate amargo.',
+    'munich-helles':'Salsichas, joelho de porco, pretzel, frango assado e queijos suaves.',
+    'vienna-lager':'Churrasco, carnes grelhadas, pizza, culinária mexicana e queijos de média maturação.',
+    'doppelbock':'Carnes assadas, pato, caça, queijos fortes e sobremesas com caramelo ou frutas secas.',
+    'weissbier':'Salsicha branca bávara, saladas, frutos do mar, culinária asiática leve e queijos cremosos.',
+    'kolsch':'Salsichas, peixes grelhados, saladas, petiscos e pratos leves.',
+    'marzen':'Churrasco, carnes assadas, linguiça, pratos com batata e queijos de sabor médio.',
+    'schwarzbier':'Carnes grelhadas e defumadas, linguiças, costela, queijos de sabor médio e sobremesas de chocolate.',
+    'witbier':'Saladas, frutos do mar, ceviche, culinária tailandesa, pratos com cítricos e queijo de cabra.',
+    'belgian-dubbel':'Carnes assadas, pato, cogumelos, queijos de abadia e sobremesas com frutas escuras.',
+    'belgian-tripel':'Aves, peixes em molho cremoso, risotos, queijos macios como o brie e culinária levemente picante.',
+    'golden-strong':'Frutos do mar, aves, risotos, queijos cremosos e pratos levemente condimentados.',
+    'neipa':'Tacos, culinária tailandesa e indiana, frango frito, hambúrguer e queijos cremosos.',
+    'apa':'Hambúrguer, pizza, frango grelhado, tacos e queijos de média maturação.',
+    'american-ipa':'Comida picante, curry, hambúrguer, costela, tacos e queijos fortes. Contrasta bem com bolo de cenoura.',
+    'session-ipa':'Petiscos, saladas, frango grelhado, tacos, hambúrguer leve e frutos do mar.',
+    'catharina-sour':'Saladas, frutos do mar, ceviche, queijos de cabra e sobremesas de frutas frescas.',
+    'iga':'Queijos, embutidos, massas, risotos e carnes brancas.',
+    'pilsen':'Petiscos, frituras, frutos do mar, pizza, culinária mexicana e pratos leves.'
 };
 
 
@@ -14078,7 +14107,7 @@ function atualizarProdutosRastreio(){
 window._rastreioAbaAtiva = 'lote';
 window._mudarAbaRastreabilidade = function(aba) {
     window._rastreioAbaAtiva = aba;
-    ['lote','tanque','barril'].forEach(function(a){
+    ['lote','tanque','barril','rotulo'].forEach(function(a){
         var painel = document.getElementById('tabConteudoRastreio_' + a);
         if (painel) painel.style.display = (a === aba) ? '' : 'none';
         var btn = document.getElementById('tabBtnRastreio_' + a);
@@ -14092,6 +14121,7 @@ window._mudarAbaRastreabilidade = function(aba) {
     if (aba === 'lote') atualizarProdutosRastreio();
     else if (aba === 'tanque') window.atualizarAbaRastreioTanque();
     else if (aba === 'barril') window.atualizarAbaRastreioBarril();
+    else if (aba === 'rotulo') window.atualizarAbaRastreioRotulo();
 };
 
 // Aba TANQUE — lista os tanques (Fermentação/Maturação) com botão de QR.
@@ -14132,6 +14162,86 @@ window.atualizarAbaRastreioBarril = function() {
             + '<div class="item-acoes"><button class="r8-btn-acao r8-btn-qr" title="Gerar QR Code" onclick="gerarQRBarril(\'' + R8.esc(b.codigo).replace(/'/g,"\\'") + '\',\'qrBarrilContainerRastreio\')"><i class="fas fa-qrcode"></i></button></div>'
             + '</div>';
     }).join('');
+};
+
+// Aba RÓTULO — lista os lotes (Fichas Técnicas) com botão de QR para imprimir
+// no rótulo e botão de prévia (como o cliente vai ver). O QR aponta para a
+// página pública ?cerveja=LOTE (dados do lote + perfil e harmonização do estilo).
+window.atualizarAbaRastreioRotulo = function() {
+    var c = document.getElementById('corpoAbaRastreioRotulo');
+    if (!c) return;
+    var buscaEl = document.getElementById('buscaRotuloRastreio');
+    var busca = ((buscaEl && buscaEl.value) || '').toLowerCase().trim();
+    var fichas = (dadosERP.fichasTecnicas || []).filter(function(f) {
+        if (!f || !f.lote) return false;
+        if (!busca) return true;
+        return (String(f.lote) + ' ' + (f.nome || '') + ' ' + (f.estilo || '')).toLowerCase().indexOf(busca) >= 0;
+    });
+    fichas.sort(function(a, b) { return String(b.dataProducao || '').localeCompare(String(a.dataProducao || '')); });
+    if (!fichas.length) { c.innerHTML = '<div class="card-item" style="text-align:center;color:#999">Nenhum lote encontrado</div>'; return; }
+    c.innerHTML = fichas.map(function(f) {
+        var arg = encodeURIComponent(String(f.lote)).replace(/'/g, '%27');
+        var sub = (f.estilo ? R8.esc(f.estilo) : '') + (f.dataProducao ? ' · ' + R8.esc(window._r8FmtDataRotulo(f.dataProducao)) : '');
+        return '<div class="item-lista" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">'
+            + '<span style="flex:1;min-width:0"><strong>' + R8.esc(f.lote) + '</strong>' + (f.nome ? ' — ' + R8.esc(f.nome) : '')
+            + (sub ? '<div style="font-size:11.5px;color:#64748b;margin-top:2px">' + sub + '</div>' : '') + '</span>'
+            + '<div class="item-acoes">'
+            + '<button class="r8-btn-acao" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe" title="Ver como o cliente vê" onclick="previewCervejaRotulo(decodeURIComponent(\'' + arg + '\'))"><i class="fas fa-eye"></i></button>'
+            + '<button class="r8-btn-acao r8-btn-qr" title="Gerar QR Code do rótulo" onclick="gerarQRRotulo(decodeURIComponent(\'' + arg + '\'))"><i class="fas fa-qrcode"></i></button>'
+            + '</div></div>';
+    }).join('');
+};
+window.gerarQRRotulo = function(lote) {
+    var f = (dadosERP.fichasTecnicas || []).find(function(x) { return x && String(x.lote) === String(lote); });
+    if (!f) { R8.toast.erro('Ficha não encontrada.'); return; }
+    var c = document.getElementById('qrRotuloContainerRastreio');
+    if (!c) return;
+    // Aponta direto para erp.html (que trata ?cerveja=), sem depender do index.html.
+    var url = window.R8_URL_PUBLICA + '/erp.html?cerveja=' + encodeURIComponent(lote);
+    var label = 'Rótulo: ' + lote + (f.nome ? ' — ' + f.nome : (f.estilo ? ' — ' + f.estilo : ''));
+    var btnCss = 'margin:8px 4px 0;padding:6px 14px;background:#c49a2b;color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:12px';
+    c.innerHTML = '<p style="font-size:12px;margin-bottom:8px;font-weight:bold">' + R8.esc(label) + '</p>'
+        + '<div id="_qrRotuloImg" style="min-height:60px;display:flex;align-items:center;justify-content:center"><i class="fas fa-spinner fa-spin" style="color:#94a3b8"></i></div>'
+        + '<p style="font-size:10.5px;color:#94a3b8;margin:8px 0 0;word-break:break-all">' + R8.esc(url) + '</p>'
+        + '<button id="_btnPngRotulo" disabled style="' + btnCss + '"><i class="fas fa-download"></i> Baixar PNG (impressão)</button>'
+        + '<button id="_btnPdfRotulo" disabled style="' + btnCss + '"><i class="fas fa-file-pdf"></i> Gerar PDF</button>';
+    c.style.display = 'block';
+    try { c.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
+    r8QRComLogo(url, 5).then(function(qr) {
+        var el = document.getElementById('_qrRotuloImg'); if (el) el.innerHTML = qr.imgTag;
+        var bPdf = document.getElementById('_btnPdfRotulo');
+        if (bPdf) { bPdf.disabled = false; bPdf.onclick = function() { gerarPDFQRCode('Rótulo', label, btoa(qr.imgTag)); }; }
+        var bPng = document.getElementById('_btnPngRotulo');
+        if (bPng) {
+            bPng.disabled = false;
+            bPng.onclick = function() {
+                // PNG grande (alta resolução) para colocar no desenho do rótulo
+                r8QRComLogo(url, 20).then(function(big) {
+                    var a = document.createElement('a');
+                    a.href = big.dataUrl;
+                    a.download = 'qr_rotulo_' + String(lote).replace(/[^A-Za-z0-9_-]/g, '_') + '.png';
+                    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+                });
+            };
+        }
+    });
+};
+// Prévia dentro do ERP (o ERP logado não abre a página pública por link, então
+// mostra a mesma página numa camada com botão Fechar).
+window.previewCervejaRotulo = function(lote) {
+    var f = (dadosERP.fichasTecnicas || []).find(function(x) { return x && String(x.lote) === String(lote); });
+    if (!f) { R8.toast.erro('Ficha não encontrada.'); return; }
+    var ov = document.getElementById('r8OverlayCervejaPrev');
+    if (!ov) {
+        ov = document.createElement('div');
+        ov.id = 'r8OverlayCervejaPrev';
+        ov.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:100000;overflow:auto;background:#fff;display:none';
+        document.body.appendChild(ov);
+    }
+    ov.innerHTML = '<button onclick="document.getElementById(\'r8OverlayCervejaPrev\').style.display=\'none\'" style="position:fixed;top:10px;right:10px;z-index:100001;padding:10px 16px;background:#2c1810;color:#f0c674;border:none;border-radius:10px;font-weight:700;font-size:13px;cursor:pointer"><i class="fas fa-times"></i> Fechar prévia</button>'
+        + '<div class="pub-screen">' + window._r8HtmlCervejaPub(f) + _pubFooter() + '</div>';
+    ov.style.display = 'block';
+    ov.scrollTop = 0;
 };
 
 window.gerarQRProduto=function(lote){
@@ -17435,11 +17545,137 @@ window.renderizarTelaEstilo = function(container, estiloKey) {
         + '</div>';
 };
 
+// ══════════════════════════════════════════════════════════
+// RÓTULO — página pública do cliente (QR impresso no rótulo)
+// Ao escanear: Nome, Estilo, Dados da Produção, Características,
+// Perfil Sensorial e Harmonização. Não mostra insumos, fornecedores,
+// movimentações nem destino (isso continua só no QR de Lote).
+// ══════════════════════════════════════════════════════════
+window._r8FmtDataRotulo = function(d) {
+    if (!d) return '';
+    var m = String(d).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return m ? (m[3] + '/' + m[2] + '/' + m[1]) : String(d);
+};
+window._r8HarmonizacaoDoEstilo = function(info) {
+    if (!info || !window.estilosData || !window._r8HarmonizacaoEstilo) return '';
+    for (var k in window.estilosData) {
+        if (window.estilosData[k] === info) return window._r8HarmonizacaoEstilo[k] || '';
+    }
+    return '';
+};
+// Monta o miolo da página (hero + corpo). Usado na página pública e na prévia do ERP.
+window._r8HtmlCervejaPub = function(f) {
+    var esc = function(t) { return R8.esc(String(t == null ? '' : t)); };
+    var info = (typeof window._buscarEstiloInfo === 'function') ? window._buscarEstiloInfo(f.estilo || '') : null;
+    var nome = String(f.nome || '').trim() || f.estilo || '';
+    var estiloTxt = f.estilo || '';
+    var mostraEstilo = estiloTxt && estiloTxt.toLowerCase() !== nome.toLowerCase();
+
+    var abvReal = String(f.abv_real || f.abv || '').trim();
+    var ibuReal = String(f.ibu_real || f.ibu || '').trim();
+    var abvTxt = abvReal ? (/^[0-9.,]+$/.test(abvReal) ? abvReal + '%' : abvReal) : (info && info.abv ? info.abv : '');
+    var abvLabel = abvReal ? 'ABV' : 'ABV do estilo';
+    var ibuTxt = ibuReal || (info && info.ibu ? info.ibu : '');
+    var ibuLabel = ibuReal ? 'IBU' : 'IBU do estilo';
+
+    var dataEnvase = '';
+    (f.envases || []).forEach(function(e) {
+        if (e && e.data && (!dataEnvase || e.data < dataEnvase)) dataEnvase = e.data;
+    });
+
+    var meta = '';
+    if (abvTxt) meta += '<div class="pub-meta-item"><span class="pub-meta-label">' + abvLabel + '</span><span class="pub-meta-value">' + esc(abvTxt) + '</span></div>';
+    if (ibuTxt) meta += '<div class="pub-meta-item"><span class="pub-meta-label">' + ibuLabel + '</span><span class="pub-meta-value">' + esc(ibuTxt) + '</span></div>';
+    if (info && info.cor) meta += '<div class="pub-meta-item"><span class="pub-meta-label">Cor</span><span class="pub-meta-value" style="font-size:14px">' + esc(info.cor) + '</span></div>';
+
+    var cardProd = function(icone, titulo, valor) {
+        if (!valor) return '';
+        return '<div class="pub-loc-card"><div class="pub-loc-titulo"><i class="fas ' + icone + '"></i> ' + titulo + '</div>'
+            + '<div class="pub-loc-valor pub-loc-valor-sm">' + esc(valor) + '</div></div>';
+    };
+    var gridProd = cardProd('fa-hashtag', 'Lote', f.lote)
+        + cardProd('fa-calendar-alt', 'Produzido em', window._r8FmtDataRotulo(f.dataProducao))
+        + cardProd('fa-calendar-check', 'Envasado em', window._r8FmtDataRotulo(dataEnvase))
+        + cardProd('fa-flask', 'Densidade inicial (OG)', f.og)
+        + cardProd('fa-vial', 'Densidade final (FG)', f.fg);
+
+    var secao = function(icone, titulo, conteudo) {
+        return '<div class="pub-section"><h3 class="pub-sec-title"><i class="fas ' + icone + '"></i> ' + titulo + '</h3>'
+            + '<div class="pub-card">' + conteudo + '</div></div>';
+    };
+    var custom = String(f.caracteristicasPersonalizadas || '').trim();
+    var harm = window._r8HarmonizacaoDoEstilo(info);
+
+    var corpo = '';
+    corpo += secao('fa-industry', 'Dados da Produção', '<div class="pub-loc-grid">' + gridProd + '</div>');
+    if (custom) {
+        corpo += secao('fa-wine-glass-alt', 'Características e Perfil Sensorial', '<p class="pub-sensorial">' + esc(custom) + '</p>');
+    } else if (info) {
+        if (info.caracteristicas) corpo += secao('fa-cogs', 'Características', '<p style="font-size:16px;line-height:1.85;color:#334155">' + esc(info.caracteristicas) + '</p>');
+        if (info.sensorial) corpo += secao('fa-wine-glass-alt', 'Perfil Sensorial', '<p class="pub-sensorial">' + esc(info.sensorial) + '</p>');
+    }
+    if (harm) corpo += secao('fa-utensils', 'Harmonização', '<p style="font-size:16px;line-height:1.85;color:#334155">' + esc(harm) + '</p>');
+
+    return '<div class="pub-hero">'
+        + '<p class="pub-hero-tag">' + esc(info && info.origem ? info.origem : 'Rota 8 Cervejaria') + '</p>'
+        + '<div class="pub-hero-lote" style="font-size:clamp(34px,9vw,64px);letter-spacing:2px">' + esc(nome) + '</div>'
+        + (mostraEstilo ? '<div class="pub-hero-estilo">Estilo: ' + esc(estiloTxt) + '</div>' : '')
+        + (meta ? '<div class="pub-hero-divider"></div><div class="pub-hero-meta">' + meta + '</div>' : '')
+        + '</div>'
+        + '<div class="pub-body">' + corpo + '</div>';
+};
+window.renderizarCervejaPub = function(container, lote) {
+    window._qrModoAtivo = true;
+    if (!lote) { container.innerHTML = '<div style="padding:40px;text-align:center;color:#94a3b8">Lote não informado.</div>'; return; }
+    container.innerHTML = '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:60vh;gap:16px;background:var(--bege)">'
+        + '<div style="width:44px;height:44px;border:3px solid rgba(196,154,43,0.25);border-top-color:#c49a2b;border-radius:50%;animation:spin 0.8s linear infinite"></div>'
+        + '<p style="font-family:Montserrat,sans-serif;font-size:15px;color:#7a6a5a;font-style:italic">Carregando informações da cerveja...</p></div>';
+
+    function _render(f) {
+        if (!f) {
+            container.innerHTML = '<div style="min-height:60vh;padding:60px 24px;text-align:center;background:var(--bege)">'
+                + '<p style="font-size:20px;color:#2c1810;font-weight:700;margin-bottom:8px">Cerveja não encontrada</p>'
+                + '<p style="color:#7a6a5a;font-style:italic">Não localizamos as informações deste lote (' + R8.esc(String(lote)) + ').</p>'
+                + '<button onclick="window._qrModoAtivo=false;mostrarLandingPage()" style="margin-top:12px;padding:12px 28px;background:#c49a2b;color:#fff;border:none;border-radius:10px;font-weight:700;cursor:pointer">Ir para o site</button></div>';
+            return;
+        }
+        container.innerHTML = '<div class="pub-screen">'
+            + _pubHeader('Sua Cerveja', 'window._qrModoAtivo=false;mostrarLandingPage()')
+            + window._r8HtmlCervejaPub(f)
+            + _pubFooter()
+            + '</div>';
+        try { window.scrollTo(0, 0); } catch (e) {}
+    }
+
+    var locais = (typeof dadosERP !== 'undefined' && dadosERP && dadosERP.fichasTecnicas) || [];
+    var fLocal = locais.find(function(x) { return x && String(x.lote) === String(lote); });
+    if (fLocal) { _render(fLocal); return; }
+    try {
+        var fbDb = window.db || (window.firebase && firebase.apps && firebase.apps.length ? firebase.database() : null);
+        if (!fbDb) { _render(null); return; }
+        fbDb.ref('erp/rota8cervejaria/dados/fichasTecnicas').once('value').then(function(snap) {
+            var v = snap.val() || [];
+            if (!Array.isArray(v)) v = Object.values(v);
+            _render(v.find(function(x) { return x && String(x.lote) === String(lote); }) || null);
+        }).catch(function() { _render(null); });
+    } catch (e) { _render(null); }
+};
+window.mostrarCervejaPub = function(lote) {
+    ['landingPageContent', 'loginFirebaseContainer', 'erpSystemContainer', 'estiloPublicoContainer', 'mainHeader', 'firebaseLoading'].forEach(function(id) {
+        var el = document.getElementById(id);
+        if (el) el.style.display = 'none';
+    });
+    var c = document.getElementById('lotePublicoContainer');
+    c.style.display = 'block';
+    renderizarCervejaPub(c, lote);
+};
+
 // Verificar URL ao carregar — acesso via QR Code
 (function() {
     var params = new URLSearchParams(window.location.search);
     var loteParam = params.get('lote');
     var estiloParam = params.get('estilo');
+    var cervejaParam = params.get('cerveja');
     var barrilParam = params.get('barril');
     // "tanque" é o nome antigo desse parâmetro (antes de eu generalizar a
     // função para qualquer equipamento, não só tanques). Mantém os dois
@@ -17465,6 +17701,13 @@ window.renderizarTelaEstilo = function(container, estiloKey) {
         var hd2 = document.getElementById('mainHeader');
         if(lp2) lp2.style.display = 'none';
         if(hd2) hd2.style.display = 'none';
+    }
+    if(cervejaParam) {
+        window._qrCervejaParam = cervejaParam;
+        var lpC = document.getElementById('landingPageContent');
+        var hdC = document.getElementById('mainHeader');
+        if(lpC) lpC.style.display = 'none';
+        if(hdC) hdC.style.display = 'none';
     }
     if(barrilParam) {
         window._qrBarrilParam = barrilParam;
@@ -17673,6 +17916,8 @@ var authTimeout = setTimeout(function() {
         mostrarDestinoSanitizacaoPub(window._qrSanitizacaoParam);
     } else if(window._qrVendaParam) {
         mostrarDestinoVendaPub(window._qrVendaParam);
+    } else if(window._qrCervejaParam) {
+        mostrarCervejaPub(window._qrCervejaParam);
     } else if(window._qrLoteParam) {
         mostrarLotePub(window._qrLoteParam);
     } else if(window._qrEstiloParam) {
@@ -17700,6 +17945,12 @@ function _iniciarAuthListener() {
         // direto no ERP; sem sessão, mantém o comportamento padrão abaixo
         // (QR Code público ou tela de login — erp.html é a área restrita,
         // não deve cair na landing page pública como o index.html).
+        // QR do rótulo (?cerveja=) é página do cliente: abre mesmo com sessão do ERP ativa.
+        if (user && window._qrCervejaParam) {
+            usuarioAtual = user;
+            mostrarCervejaPub(window._qrCervejaParam);
+            return;
+        }
         if (user) {
             usuarioAtual = user;
             // Antes, esta rota (sessão já autenticada, ex.: reabrir o app/PWA
@@ -17742,7 +17993,9 @@ function _iniciarAuthListener() {
             mostrarDestinoSanitizacaoPub(window._qrSanitizacaoParam);
         } else if(window._qrVendaParam) {
             mostrarDestinoVendaPub(window._qrVendaParam);
-        } else if(window._qrLoteParam) {
+        } else if(window._qrCervejaParam) {
+        mostrarCervejaPub(window._qrCervejaParam);
+    } else if(window._qrLoteParam) {
             mostrarLotePub(window._qrLoteParam);
         } else if(window._qrEstiloParam) {
             mostrarEstiloPub(window._qrEstiloParam);
@@ -19980,6 +20233,7 @@ if(document.readyState === 'loading'){
             <button id="tabBtnRastreio_lote" onclick="_mudarAbaRastreabilidade('lote')" style="flex:1;border:1px solid transparent;border-radius:10px;padding:11px 4px;font-size:11.5px;font-weight:700;cursor:pointer;background:#2c1810;color:#f0c674;box-shadow:0 2px 8px rgba(44,24,16,0.18);transition:background .15s"><i class="fas fa-box" style="margin-right:5px"></i>Lote</button>
             <button id="tabBtnRastreio_tanque" onclick="_mudarAbaRastreabilidade('tanque')" style="flex:1;border:1px solid #e5d9bd;border-radius:10px;padding:11px 4px;font-size:11.5px;font-weight:700;cursor:pointer;background:#fff;color:#6b5847;transition:background .15s"><i class="fas fa-flask" style="margin-right:5px"></i>Tanque</button>
             <button id="tabBtnRastreio_barril" onclick="_mudarAbaRastreabilidade('barril')" style="flex:1;border:1px solid #e5d9bd;border-radius:10px;padding:11px 4px;font-size:11.5px;font-weight:700;cursor:pointer;background:#fff;color:#6b5847;transition:background .15s"><i class="fas fa-beer-mug-empty" style="margin-right:5px"></i>Barril</button>
+            <button id="tabBtnRastreio_rotulo" onclick="_mudarAbaRastreabilidade('rotulo')" style="flex:1;border:1px solid #e5d9bd;border-radius:10px;padding:11px 4px;font-size:11.5px;font-weight:700;cursor:pointer;background:#fff;color:#6b5847;transition:background .15s"><i class="fas fa-tag" style="margin-right:5px"></i>Rótulo</button>
         </div>
 
         <!-- Aba LOTE: QR fixo por lote (colar na Câmara Fria) — mostra Ficha
@@ -20005,6 +20259,15 @@ if(document.readyState === 'loading'){
             <p style="font-size:11.5px;color:#7a6a5a;text-align:center;margin:6px 0 10px;font-style:italic">Ao escanear: código, lote, estilo, origem/destino, histórico de movimentações e sanitização.</p>
             <div id="corpoAbaRastreioBarril"></div>
             <div id="qrBarrilContainerRastreio" class="qrcode-container" style="display:none"></div>
+        </div>
+
+        <!-- Aba RÓTULO: QR impresso no rótulo. O cliente, ao escanear, vê Nome, Estilo,
+             Dados da Produção, Características, Perfil Sensorial e Harmonização -->
+        <div id="tabConteudoRastreio_rotulo" style="display:none">
+            <p style="font-size:11.5px;color:#7a6a5a;text-align:center;margin:6px 0 10px;font-style:italic">Ao escanear (cliente): nome, estilo, dados da produção, características, perfil sensorial e harmonização.</p>
+            <div class="campo-linha"><label>Buscar lote</label><input type="text" id="buscaRotuloRastreio" placeholder="Digite o lote, nome ou estilo..." oninput="atualizarAbaRastreioRotulo()" autocomplete="off"></div>
+            <div id="corpoAbaRastreioRotulo"></div>
+            <div id="qrRotuloContainerRastreio" class="qrcode-container" style="display:none"></div>
         </div>
 
         <div style="margin-top:18px;padding-top:14px;border-top:1px dashed #e5d9bd">
