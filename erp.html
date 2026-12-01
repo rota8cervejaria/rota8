@@ -28,7 +28,7 @@
     // aparelhos (link, app, qualquer celular/tablet), assim que tiverem
     // internet — sem nenhuma ação do usuário.
     // ══════════════════════════════════════════════════════════════════
-    window.R8_BUILD = '2026-11-30-8';
+    window.R8_BUILD = '2026-11-30-9';
     // Endereço público do sistema (usado nos QR Codes de lote, barril, equipamento e câmara fria). Para trocar de domínio, altere só esta linha.
     window.R8_URL_PUBLICA = 'https://rota8cervejaria.com.br';
     // Data de hoje (AAAA-MM-DD) no horário LOCAL — toISOString() usa UTC e, depois das 21h no Brasil, devolvia amanhã.
@@ -10238,6 +10238,9 @@ function _salvarFichaTecnicaERPInterno() {
         legado: !!document.getElementById('producaoLegado')?.checked,
         anotacoes: document.getElementById('anotacoesProducao')?.value || '',
         caracteristicasPersonalizadas: document.getElementById('caracteristicasPersonalizadasProducao')?.value || '',
+        caracteristicasLote: document.getElementById('caracteristicasLoteProducao')?.value || '',
+        perfilSensorialLote: document.getElementById('perfilSensorialLoteProducao')?.value || '',
+        harmonizacaoLote: document.getElementById('harmonizacaoLoteProducao')?.value || '',
         receitaPDF:  window._receitaPDFBase64 || (editandoFichaIdx !== null && dadosERP.fichasTecnicas[editandoFichaIdx]?.receitaPDF) || '',
         receitaNome: window._receitaPDFNome   || (editandoFichaIdx !== null && dadosERP.fichasTecnicas[editandoFichaIdx]?.receitaNome) || '',
         receitaXML:     window._r8ReceitaXMLTexto || (editandoFichaIdx !== null && dadosERP.fichasTecnicas[editandoFichaIdx]?.receitaXML) || '',
@@ -10722,6 +10725,10 @@ function _limparFormFicha() {
     if (anotEl) anotEl.value = '';
     var caractEl = document.getElementById('caracteristicasPersonalizadasProducao');
     if (caractEl) caractEl.value = '';
+    ['caracteristicasLoteProducao','perfilSensorialLoteProducao','harmonizacaoLoteProducao'].forEach(function(id) {
+        var el = document.getElementById(id);
+        if (el) el.value = '';
+    });
 
     // Resetar campos de ABV e IBU
     ['producaoABVPlan','producaoABV'].forEach(function(id) {
@@ -10992,6 +10999,9 @@ window.editarFichaERP=function(idx){
     (function(){var _ab=document.getElementById('producaoAguaInfoRow');if(_ab)_ab.style.display=f.aguaOrigem?'flex':'none';})();
     set('anotacoesProducao',f.anotacoes);
     set('caracteristicasPersonalizadasProducao',f.caracteristicasPersonalizadas);
+    set('caracteristicasLoteProducao',f.caracteristicasLote);
+    set('perfilSensorialLoteProducao',f.perfilSensorialLote);
+    set('harmonizacaoLoteProducao',f.harmonizacaoLote);
     set('producaoStatusLote',f.statusLote||'planejamento');
     (function(){var _lg=document.getElementById('producaoLegado');if(_lg)_lg.checked=!!f.legado;})();
     // ── Restaurar todas as arrays de etapas ──────────────────────────
@@ -17584,10 +17594,13 @@ window._r8HtmlCervejaPub = function(f) {
     });
 
     var textoProprio = String(f.caracteristicasPersonalizadas || '').trim();
+    var fCar = String(f.caracteristicasLote || '').trim();
+    var fSens = String(f.perfilSensorialLote || '').trim();
+    var fHarm = String(f.harmonizacaoLote || '').trim();
     var meta = '';
     if (abvTxt) meta += '<div class="pub-meta-item"><span class="pub-meta-label">' + abvLabel + '</span><span class="pub-meta-value">' + esc(abvTxt) + '</span></div>';
     if (ibuTxt) meta += '<div class="pub-meta-item"><span class="pub-meta-label">' + ibuLabel + '</span><span class="pub-meta-value">' + esc(ibuTxt) + '</span></div>';
-    if (info && info.cor && !textoProprio) meta += '<div class="pub-meta-item"><span class="pub-meta-label">Cor</span><span class="pub-meta-value" style="font-size:14px">' + esc(info.cor) + '</span></div>';
+    if (info && info.cor && !textoProprio && !fCar && !fSens) meta += '<div class="pub-meta-item"><span class="pub-meta-label">Cor</span><span class="pub-meta-value" style="font-size:14px">' + esc(info.cor) + '</span></div>';
 
     // Linhas compactas (rótulo à esquerda, valor à direita): cabem em qualquer largura de celular
     var linhasProd = [
@@ -17617,20 +17630,26 @@ window._r8HtmlCervejaPub = function(f) {
     // Com texto próprio, nada do catálogo do estilo é misturado nos blocos 1 e 2
     // (o texto padrão do estilo não descreveria a receita com fruta).
     var blocos = custom ? custom.split(/\n\s*\n/).map(function(t) { return t.trim(); }).filter(Boolean) : [];
-    var txtCar = '', txtSens = '', txtHarm = harm;
-    if (blocos.length >= 2) {
-        txtCar = blocos[0]; txtSens = blocos[1];
-        if (blocos[2]) txtHarm = blocos.slice(2).join(' ');
-    } else if (!custom && info) {
-        txtCar = info.caracteristicas || ''; txtSens = info.sensorial || '';
+    var usaBlocos = blocos.length >= 2;
+    // Prioridade de cada card: campo próprio do lote > bloco do texto único > padrão do estilo.
+    // Receita especial (campo de Características/Perfil ou blocos): não mistura o padrão do estilo.
+    var txtCar = fCar || (usaBlocos ? blocos[0] : '');
+    var txtSens = fSens || (usaBlocos ? blocos[1] : '');
+    var txtHarm = fHarm || (usaBlocos && blocos[2] ? blocos.slice(2).join(' ') : harm);
+    var legadoUnico = custom && !usaBlocos && !fCar && !fSens;
+    // Card sem texto próprio usa o padrão do estilo (só o texto único antigo mantém card combinado).
+    if (!legadoUnico && info) {
+        if (!txtCar) txtCar = info.caracteristicas || '';
+        if (!txtSens) txtSens = info.sensorial || '';
     }
+
     var pTxt = function(t, sens) {
         return '<p' + (sens ? ' class="pub-sensorial"' : '') + ' style="' + (sens ? '' : 'color:#334155;') + 'font-size:16.5px;line-height:1.8;text-align:justify;text-justify:inter-word;hyphens:none;-webkit-hyphens:none">' + esc(t) + '</p>';
     };
 
     var corpo = '';
     corpo += secao('fa-industry', 'Dados da Produção', '<div style="max-width:100%">' + gridProd + '</div>');
-    if (custom && blocos.length < 2) {
+    if (legadoUnico) {
         // Texto único (formato antigo): mantém um card só, sem inventar divisão.
         corpo += secao('fa-wine-glass-alt', 'Características e Perfil Sensorial', pTxt(custom, true));
     } else {
@@ -20193,6 +20212,9 @@ if(document.readyState === 'loading'){
 
         <div class="secao-obs"><label><i class="fas fa-pen"></i> Anotações Técnicas</label><textarea id="anotacoesProducao" placeholder="-"></textarea></div>
         <div class="secao-obs"><label><i class="fas fa-wine-bottle"></i> Características e Perfil Sensorial (opcional)</label><textarea id="caracteristicasPersonalizadasProducao" placeholder="Deixe em branco para usar a descrição padrão do estilo. Preencha aqui para uma descrição específica deste lote (ex.: insumos diferentes do padrão do estilo) — aparece na Ficha Técnica em PDF no lugar da descrição padrão."></textarea></div>
+        <div class="secao-obs"><label><i class="fas fa-cogs"></i> Características do lote (opcional)</label><textarea id="caracteristicasLoteProducao" placeholder="Página do QR do rótulo. Deixe em branco para usar o texto padrão do estilo."></textarea></div>
+        <div class="secao-obs"><label><i class="fas fa-wine-glass-alt"></i> Perfil Sensorial do lote (opcional)</label><textarea id="perfilSensorialLoteProducao" placeholder="Página do QR do rótulo. Deixe em branco para usar o texto padrão do estilo."></textarea></div>
+        <div class="secao-obs"><label><i class="fas fa-utensils"></i> Harmonização do lote (opcional)</label><textarea id="harmonizacaoLoteProducao" placeholder="Página do QR do rótulo. Deixe em branco para usar a harmonização padrão do estilo."></textarea></div>
     </div>
 
     <div id="telaFichasArquivadas" class="tela">
