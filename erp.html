@@ -28,7 +28,7 @@
     // aparelhos (link, app, qualquer celular/tablet), assim que tiverem
     // internet — sem nenhuma ação do usuário.
     // ══════════════════════════════════════════════════════════════════
-    window.R8_BUILD = '2026-11-30-7';
+    window.R8_BUILD = '2026-11-30-8';
     // Endereço público do sistema (usado nos QR Codes de lote, barril, equipamento e câmara fria). Para trocar de domínio, altere só esta linha.
     window.R8_URL_PUBLICA = 'https://rota8cervejaria.com.br';
     // Data de hoje (AAAA-MM-DD) no horário LOCAL — toISOString() usa UTC e, depois das 21h no Brasil, devolvia amanhã.
@@ -17610,15 +17610,34 @@ window._r8HtmlCervejaPub = function(f) {
     var custom = textoProprio;
     var harm = window._r8HarmonizacaoDoEstilo(info);
 
+    // Sempre 3 cards: Características, Perfil Sensorial e Harmonização.
+    // Lote com texto próprio (receita com fruta/adjunto): o texto vem em blocos
+    // separados por LINHA EM BRANCO, nesta ordem: 1) Características,
+    // 2) Perfil Sensorial, 3) Harmonização (opcional — sem ele usa a do estilo).
+    // Com texto próprio, nada do catálogo do estilo é misturado nos blocos 1 e 2
+    // (o texto padrão do estilo não descreveria a receita com fruta).
+    var blocos = custom ? custom.split(/\n\s*\n/).map(function(t) { return t.trim(); }).filter(Boolean) : [];
+    var txtCar = '', txtSens = '', txtHarm = harm;
+    if (blocos.length >= 2) {
+        txtCar = blocos[0]; txtSens = blocos[1];
+        if (blocos[2]) txtHarm = blocos.slice(2).join(' ');
+    } else if (!custom && info) {
+        txtCar = info.caracteristicas || ''; txtSens = info.sensorial || '';
+    }
+    var pTxt = function(t, sens) {
+        return '<p' + (sens ? ' class="pub-sensorial"' : '') + ' style="' + (sens ? '' : 'color:#334155;') + 'font-size:16.5px;line-height:1.8;text-align:justify;text-justify:inter-word;hyphens:none;-webkit-hyphens:none">' + esc(t) + '</p>';
+    };
+
     var corpo = '';
     corpo += secao('fa-industry', 'Dados da Produção', '<div style="max-width:100%">' + gridProd + '</div>');
-    if (custom) {
-        corpo += secao('fa-wine-glass-alt', 'Características e Perfil Sensorial', '<p class="pub-sensorial" style="font-size:16.5px;line-height:1.8;text-align:justify;text-justify:inter-word;hyphens:none;-webkit-hyphens:none">' + esc(custom) + '</p>');
-    } else if (info) {
-        if (info.caracteristicas) corpo += secao('fa-cogs', 'Características', '<p style="font-size:16.5px;line-height:1.8;color:#334155;text-align:justify;text-justify:inter-word;hyphens:none;-webkit-hyphens:none">' + esc(info.caracteristicas) + '</p>');
-        if (info.sensorial) corpo += secao('fa-wine-glass-alt', 'Perfil Sensorial', '<p class="pub-sensorial" style="font-size:16.5px;line-height:1.8;text-align:justify;text-justify:inter-word;hyphens:none;-webkit-hyphens:none">' + esc(info.sensorial) + '</p>');
+    if (custom && blocos.length < 2) {
+        // Texto único (formato antigo): mantém um card só, sem inventar divisão.
+        corpo += secao('fa-wine-glass-alt', 'Características e Perfil Sensorial', pTxt(custom, true));
+    } else {
+        if (txtCar) corpo += secao('fa-cogs', 'Características', pTxt(txtCar, false));
+        if (txtSens) corpo += secao('fa-wine-glass-alt', 'Perfil Sensorial', pTxt(txtSens, true));
     }
-    if (harm) corpo += secao('fa-utensils', 'Harmonização', '<p style="font-size:16.5px;line-height:1.8;color:#334155;text-align:justify;text-justify:inter-word;hyphens:none;-webkit-hyphens:none">' + esc(harm) + '</p>');
+    if (txtHarm) corpo += secao('fa-utensils', 'Harmonização', pTxt(txtHarm, false));
 
     return '<div lang="pt-BR" style="max-width:100%;overflow-x:hidden"><div class="pub-hero">'
         + '<p class="pub-hero-tag">' + esc(info && info.origem ? info.origem : 'Rota 8 Cervejaria') + '</p>'
