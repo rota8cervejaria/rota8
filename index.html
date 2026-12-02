@@ -26,7 +26,7 @@
     // aparelhos (link, app, qualquer celular/tablet), assim que tiverem
     // internet — sem nenhuma ação do usuário.
     // ══════════════════════════════════════════════════════════════════
-    window.R8_BUILD = '2026-11-29-2';
+    window.R8_BUILD = '2026-11-29-5';
     (function() {
         var buildVisto = null;
         try { buildVisto = localStorage.getItem('r8_build_visto'); } catch(e){}
@@ -10950,18 +10950,29 @@ window._r8CalcularPorDistancia = async function(cep, end){
     return [calc('econ'), calc('pad'), calc('exp')];
 };
 
-window._r8OpcoesDoProvedor = function(lista){
-    // Mostra as opções da Jadlog, da mais barata para a mais cara. PAC e SEDEX (Correios) entram depois, quando a conta tiver os Correios ativos.
-    var jad = lista.filter(function(o){ return /jadlog|correios/i.test(o.transportadora || ''); })
-        .sort(function(a, b){ return a.valor - b.valor; });
-    return jad.map(function(o){
-        var emp = /correios/i.test(o.transportadora || '') ? 'Correios' : 'Jadlog';
+window._r8OpcoesDoProvedor = function(lista, indisponiveis){
+    // Sempre três opções: SEDEX, PAC e Jadlog, cada uma com a menor tarifa da sua categoria.
+    // Se a API não trouxer alguma delas, a linha aparece como "a confirmar" (sem valor inventado).
+    var menor = function(filtro){
+        var ops = lista.filter(filtro).sort(function(a, b){ return a.valor - b.valor; });
+        return ops[0] || null;
+    };
+    var sedex = menor(function(o){ return /correios/i.test(o.transportadora || '') && /sedex/i.test(o.servico || ''); });
+    var pac = menor(function(o){ return /correios/i.test(o.transportadora || '') && /pac/i.test(o.servico || ''); });
+    var jad = menor(function(o){ return /jadlog/i.test(o.transportadora || ''); });
+    var monta = function(nome, o){
+        if(!o) return { nome: nome, valor: null, prazo: null, indisponivel: (indisponiveis || []).indexOf(nome) >= 0 };
         return {
-            nome: emp + (o.servico ? ' ' + o.servico : ''),
+            nome: nome,
             valor: o.valor,
             prazo: o.prazo + (o.prazo === 1 ? ' dia útil' : ' dias úteis')
         };
-    });
+    };
+    return [
+        monta('SEDEX', sedex),
+        monta('PAC', pac),
+        monta('Jadlog', jad)
+    ];
 };
 
 window._r8CalcularFrete = async function(){
@@ -10980,7 +10991,7 @@ window._r8CalcularFrete = async function(){
             var r = await fetch(cfg.workerUrl + '?cep=' + cep);
             var d = await r.json();
             if(r.ok && d.opcoes && d.opcoes.length){
-                var jad = window._r8OpcoesDoProvedor(d.opcoes);
+                var jad = window._r8OpcoesDoProvedor(d.opcoes, d.indisponiveis);
                 if(jad.length) opcoes = jad;
             }
         } catch(e){ opcoes = null; }
@@ -11015,7 +11026,7 @@ window._r8RenderFrete = function(){
         h += '<button type="button" class="cad-opcao' + (window._r8OpcaoFrete === i ? ' ativo' : '') + '" data-idx="' + i + '"' + (o.valor == null ? ' disabled' : '') + '>'
            + '<span class="cad-opcao-nome">' + o.nome + '</span>'
            + '<span class="cad-opcao-prazo">Prazo: ' + (o.prazo || 'a confirmar') + '</span>'
-           + '<span class="cad-opcao-valor">' + (o.valor == null ? 'a confirmar' : window._r8Moeda(o.valor)) + '</span>'
+           + '<span class="cad-opcao-valor">' + (o.valor == null ? (o.indisponivel ? 'indisponível' : 'a confirmar') : window._r8Moeda(o.valor)) + '</span>'
            + '</button>';
     });
     var pl = window._r8PlanoEscolhido ? window._r8PlanosAssinatura[window._r8PlanoEscolhido] : null;
