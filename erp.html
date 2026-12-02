@@ -28,7 +28,7 @@
     // aparelhos (link, app, qualquer celular/tablet), assim que tiverem
     // internet — sem nenhuma ação do usuário.
     // ══════════════════════════════════════════════════════════════════
-    window.R8_BUILD = '2026-12-01-1';
+    window.R8_BUILD = '2026-12-01-2';
     // Endereço público do sistema (usado nos QR Codes de lote, barril, equipamento e câmara fria). Para trocar de domínio, altere só esta linha.
     window.R8_URL_PUBLICA = 'https://rota8cervejaria.com.br';
     // Data de hoje (AAAA-MM-DD) no horário LOCAL — toISOString() usa UTC e, depois das 21h no Brasil, devolvia amanhã.
@@ -17667,6 +17667,20 @@ window._r8FmtDataRotulo = function(d) {
     var m = String(d).match(/^(\d{4})-(\d{2})-(\d{2})/);
     return m ? (m[3] + '/' + m[2] + '/' + m[1]) : String(d);
 };
+// Quebra opcional de palavras longas (hífen suave): evita vãos grandes no texto justificado.
+// Só aparece o hífen quando a palavra precisa quebrar no fim da linha.
+window._r8HifenSuave = function(t) {
+    var V = 'aeiouáéíóúâêôãõàAEIOUÁÉÍÓÚÂÊÔÃÕÀ';
+    var L = /[A-Za-zÀ-ÿ]/;
+    return String(t).replace(/[A-Za-zÀ-ÿ]{10,}/g, function(w) {
+        var o = '';
+        for (var i = 0; i < w.length; i++) {
+            if (i >= 3 && i <= w.length - 3 && V.indexOf(w[i - 1]) >= 0 && V.indexOf(w[i]) < 0 && L.test(w[i]) && V.indexOf(w[i + 1]) >= 0) o += '\u00AD';
+            o += w[i];
+        }
+        return o;
+    });
+};
 window._r8TextosDoEstilo = function(info) {
     if (!info || !window.estilosData || !window._r8TextosRotulo) return null;
     for (var k in window.estilosData) {
@@ -17738,14 +17752,14 @@ window._r8HtmlCervejaPub = function(f) {
     var txtHarm = fHarm || (usaBlocos ? blocos[1] : '') || padHarm;
     var txtCar = fCar || (usaBlocos && blocos[2] ? blocos.slice(2).join(' ') : '') || padTec;
     var pTxt = function(t, sens) {
-        return '<p' + (sens ? ' class="pub-sensorial"' : '') + ' style="' + (sens ? '' : 'color:#334155;') + 'font-size:16.5px;line-height:1.8;text-align:justify;text-justify:inter-word;hyphens:none;-webkit-hyphens:none">' + esc(t) + '</p>';
+        return '<p' + (sens ? ' class="pub-sensorial"' : '') + ' style="' + (sens ? '' : 'color:#334155;') + 'font-size:16.5px;line-height:1.8;text-align:justify;text-justify:inter-word;hyphens:manual;-webkit-hyphens:manual">' + window._r8HifenSuave(esc(t)) + '</p>';
     };
 
     var corpo = '';
-    corpo += secao('fa-industry', 'Dados da Produção', '<div style="max-width:100%">' + gridProd + '</div>');
     if (txtSens) corpo += secao('fa-wine-glass-alt', 'Perfil Sensorial', pTxt(txtSens, true));
     if (txtHarm) corpo += secao('fa-utensils', 'Harmonização', pTxt(txtHarm, false));
     if (txtCar) corpo += secao('fa-cogs', 'Características Técnicas', pTxt(txtCar, false));
+    corpo += secao('fa-industry', 'Dados da Produção', '<div style="max-width:100%">' + gridProd + '</div>');
 
     return '<div lang="pt-BR" style="max-width:100%;overflow-x:hidden"><div class="pub-hero">'
         + '<p class="pub-hero-tag">' + esc(info && info.origem ? info.origem : 'Rota 8 Cervejaria') + '</p>'
