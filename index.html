@@ -26,7 +26,7 @@
     // aparelhos (link, app, qualquer celular/tablet), assim que tiverem
     // internet — sem nenhuma ação do usuário.
     // ══════════════════════════════════════════════════════════════════
-    window.R8_BUILD = '2026-11-29-5';
+    window.R8_BUILD = '2026-11-29-6';
     (function() {
         var buildVisto = null;
         try { buildVisto = localStorage.getItem('r8_build_visto'); } catch(e){}
@@ -11025,7 +11025,7 @@ window._r8RenderFrete = function(){
     f.opcoes.forEach(function(o, i){
         h += '<button type="button" class="cad-opcao' + (window._r8OpcaoFrete === i ? ' ativo' : '') + '" data-idx="' + i + '"' + (o.valor == null ? ' disabled' : '') + '>'
            + '<span class="cad-opcao-nome">' + o.nome + '</span>'
-           + '<span class="cad-opcao-prazo">Prazo: ' + (o.prazo || 'a confirmar') + '</span>'
+           + '<span class="cad-opcao-prazo">' + (o.prazo ? 'Prazo: ' + o.prazo : (o.indisponivel ? 'não atendido neste CEP' : 'Prazo: a confirmar')) + '</span>'
            + '<span class="cad-opcao-valor">' + (o.valor == null ? (o.indisponivel ? 'indisponível' : 'a confirmar') : window._r8Moeda(o.valor)) + '</span>'
            + '</button>';
     });
