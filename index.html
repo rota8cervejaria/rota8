@@ -26,7 +26,7 @@
     // aparelhos (link, app, qualquer celular/tablet), assim que tiverem
     // internet — sem nenhuma ação do usuário.
     // ══════════════════════════════════════════════════════════════════
-    window.R8_BUILD = '2026-11-29-6';
+    window.R8_BUILD = '2026-12-02-2';
     (function() {
         var buildVisto = null;
         try { buildVisto = localStorage.getItem('r8_build_visto'); } catch(e){}
@@ -358,8 +358,14 @@
         .planos-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:30px}
         .plano-card{background:#fff;border-radius:24px;padding:30px;box-shadow:0 10px 30px rgba(0,0,0,0.05);transition:transform 0.3s ease;border:1px solid #c49a2b;display:flex;flex-direction:column}
         .plano-card:hover{transform:translateY(-10px);box-shadow:0 20px 40px rgba(0,0,0,0.1)}
-        .plano-card.destaque{border:2px solid var(--primary);position:relative}
-        .plano-card.destaque::before{content:"MAIS VENDIDO";position:absolute;top:-12px;left:50%;transform:translateX(-50%);background:var(--primary);color:#fff;padding:4px 16px;border-radius:20px;font-size:12px;font-weight:700}
+        .plano-subtitulo{font-size:14px;color:#7a6a5a;margin-top:-12px;margin-bottom:18px}
+        .plano-precos{display:flex;flex-direction:column;gap:12px;margin:0 0 6px}
+        .plano-opcao{background:var(--bege);border:1px solid #e8dcc8;border-radius:14px;padding:16px 18px;display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left}
+        .plano-rotulo{font-size:12px;text-transform:uppercase;letter-spacing:1px;color:#7a6a5a;font-weight:700;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+        .plano-tag{background:var(--primary);color:#fff;border-radius:20px;padding:2px 10px;font-size:11px;letter-spacing:0.5px}
+        .plano-valor{font-size:26px;font-weight:800;color:var(--primary-dark);line-height:1.2}
+        .plano-obs{font-size:13px;color:#5a4636}
+        .plano-frete{font-size:13px;color:#7a6a5a;margin-top:8px}
         .plano-nome{font-size:28px;font-weight:800;color:var(--dark);margin-bottom:20px}
         .plano-preco{margin-bottom:20px;white-space:nowrap}
         .preco-principal{font-size:32px;font-weight:800;color:var(--primary)}
@@ -2034,17 +2040,13 @@ window._menuAcao = function(acao) {
             <p>Assinante receberá mensalmente 4 cervejas de estilos exclusivos, os quais estão descritos no Menu opção Estilos.</p>
             <div class="planos-grid">
                 <div class="plano-card">
-                    <div class="plano-nome">Plano Mensal</div>
-                    <div class="plano-preco"><span class="preco-principal">R$ 119,90</span><span class="preco-mes">/mês</span></div>
-                    <ul class="plano-beneficios">
-                        <li><i class="fas fa-check"></i> Flexibilidade total, sem fidelização</li>
-                        <li><i class="fas fa-check"></i> 5% desconto no brewpub</li>
-                    </ul>
-                    <button class="btn-plano" onclick="abrirModal('assinar','mensal')"><i class="fas fa-beer"></i> ASSINE AGORA</button>
-                </div>
-                <div class="plano-card destaque">
                     <div class="plano-nome">Plano Semestral</div>
-                    <div class="plano-preco"><span class="preco-principal">R$ 659,00</span><span class="preco-mes">/6 meses</span><div class="preco-parcela">Equivalente a R$ 109,80/mês</div></div>
+                    <div class="plano-subtitulo">6 meses · 1 envio por mês</div>
+                    <div class="plano-precos">
+                        <div class="plano-opcao"><span class="plano-rotulo">À vista <span class="plano-tag">10% OFF</span></span><span class="plano-valor">R$ 593,10</span><span class="plano-obs">Pagamento único</span></div>
+                        <div class="plano-opcao"><span class="plano-rotulo">Mensal parcelado</span><span class="plano-valor">6x de R$ 112,58</span><span class="plano-obs">6 parcelas iguais</span></div>
+                    </div>
+                    <p class="plano-frete">Frete cobrado a cada envio, pelo CEP.</p>
                     <ul class="plano-beneficios">
                         <li><i class="fas fa-check"></i> Compromisso médio com benefício financeiro</li>
                         <li><i class="fas fa-check"></i> 10% desconto no brewpub</li>
@@ -2055,7 +2057,12 @@ window._menuAcao = function(acao) {
                 </div>
                 <div class="plano-card">
                     <div class="plano-nome">Plano Anual</div>
-                    <div class="plano-preco"><span class="preco-principal">R$ 1.199,00</span><span class="preco-mes">/12 meses</span><div class="preco-parcela">Equivalente a R$ 99,90/mês</div></div>
+                    <div class="plano-subtitulo">12 meses · 1 envio por mês</div>
+                    <div class="plano-precos">
+                        <div class="plano-opcao"><span class="plano-rotulo">À vista <span class="plano-tag">10% OFF</span></span><span class="plano-valor">R$ 1.079,10</span><span class="plano-obs">Pagamento único</span></div>
+                        <div class="plano-opcao"><span class="plano-rotulo">Mensal parcelado</span><span class="plano-valor">12x de R$ 102,41</span><span class="plano-obs">12 parcelas iguais</span></div>
+                    </div>
+                    <p class="plano-frete">Frete cobrado a cada envio, pelo CEP.</p>
                     <ul class="plano-beneficios">
                         <li><i class="fas fa-check"></i> Máximo valor e experiência premium</li>
                         <li><i class="fas fa-check"></i> 15% desconto no brewpub</li>
@@ -2337,7 +2344,6 @@ window.abrirModal = function(tipo, estiloId) {
         cont.innerHTML = '<h2 class="detalhe-titulo">A Confraria</h2><p class="texto-justificado">A Rota 8 Confraria é uma comunidade exclusiva que aprofunda o vínculo entre cliente e cervejaria, oferecendo experiências diferenciadas e acesso a cervejas especiais e exclusivas. Clube que transforma clientes em membros.</p>';
     } else if(tipo==='planos') {
         cont.innerHTML = '<h2 class="detalhe-titulo">Planos</h2><div class="planos-modal-grid">'
-            + '<div class="planos-modal-card"><h3>Plano Mensal</h3><p><strong>R$ 119,90/mês</strong></p><p>Flexibilidade total</p><p>5% desconto no brewpub</p><button class="btn-assinar-plano-modal" id="btnAssinarPlano">ASSINE</button></div>'
             + '<div class="planos-modal-card"><h3>Plano Semestral</h3><p><strong>R$ 659,00</strong></p><p>10% desconto</p><p>1 cerveja exclusiva</p><button class="btn-assinar-plano-modal" id="btnAssinarPlano2">ASSINE</button></div>'
             + '<div class="planos-modal-card"><h3>Plano Anual</h3><p><strong>R$ 1.199,00</strong></p><p>15% desconto</p><p>2 cervejas bonus</p><button class="btn-assinar-plano-modal" id="btnAssinarPlano3">ASSINE</button></div>'
             + '</div>';
@@ -11025,7 +11031,7 @@ window._r8RenderFrete = function(){
     f.opcoes.forEach(function(o, i){
         h += '<button type="button" class="cad-opcao' + (window._r8OpcaoFrete === i ? ' ativo' : '') + '" data-idx="' + i + '"' + (o.valor == null ? ' disabled' : '') + '>'
            + '<span class="cad-opcao-nome">' + o.nome + '</span>'
-           + '<span class="cad-opcao-prazo">' + (o.prazo ? 'Prazo: ' + o.prazo : (o.indisponivel ? 'não atendido neste CEP' : 'Prazo: a confirmar')) + '</span>'
+           + '<span class="cad-opcao-prazo">' + (o.prazo ? 'Prazo: ' + o.prazo : (o.indisponivel ? 'CEP não atendido' : 'Prazo: a confirmar')) + '</span>'
            + '<span class="cad-opcao-valor">' + (o.valor == null ? (o.indisponivel ? 'indisponível' : 'a confirmar') : window._r8Moeda(o.valor)) + '</span>'
            + '</button>';
     });
