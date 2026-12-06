@@ -28,7 +28,7 @@
     // aparelhos (link, app, qualquer celular/tablet), assim que tiverem
     // internet — sem nenhuma ação do usuário.
     // ══════════════════════════════════════════════════════════════════
-    window.R8_BUILD = '2026-12-01-2';
+    window.R8_BUILD = '2026-12-01-4';
     // Endereço público do sistema (usado nos QR Codes de lote, barril, equipamento e câmara fria). Para trocar de domínio, altere só esta linha.
     window.R8_URL_PUBLICA = 'https://rota8cervejaria.com.br';
     // Data de hoje (AAAA-MM-DD) no horário LOCAL — toISOString() usa UTC e, depois das 21h no Brasil, devolvia amanhã.
@@ -2782,133 +2782,134 @@ window.estilosData={
     }
 };
 // Textos da página pública do rótulo (?cerveja=), por estilo. Mesmas chaves do estilosData.
-// Ordem dos cards: Perfil Sensorial, Harmonização, Características Técnicas (cita sempre a origem).
+// Formato: cps = Características e Perfil Sensorial, origem = Origem e Curiosidades,
+// acomp = Sugestões de Acompanhamento (linhas iniciadas por '· ' viram lista; 'Serviço:' vira linha própria).
 // Textos para revisão do Mestre Cervejeiro; as outras páginas do ERP continuam usando o estilosData.
 window._r8TextosRotulo={
     'golden-ale':{
-        sensorial:"Estilo inglês nascido nos anos 1980, pensado para quem busca uma ale leve e refrescante. Aroma suave de malte de biscoito, com toque floral e cítrico do lúpulo. Na boca, corpo leve, amargor discreto e final seco, limpo e muito fácil de beber.",
-        harmonizacao:"Combina com pratos leves: saladas, frango grelhado, peixes brancos, frutos do mar e queijos frescos como ricota e minas frescal. O corpo leve e o amargor discreto acompanham sem cobrir o sabor da comida.",
-        tecnica:"Originária da Inglaterra, surgiu como resposta às lagers que dominavam os pubs britânicos, unindo a tradição da fermentação ale à leveza das cervejas claras. Usa maltes claros, lúpulos ingleses ou americanos e fermentação ale limpa, com 3,8% a 5,0% de álcool."
+        cps:"A British Golden Ale é uma ale clara e leve, de corpo médio-leve e grande facilidade de consumo. Visualmente, vai do amarelo palha ao dourado, com boa clareza e espuma branca de média persistência. O álcool é moderado e discreto, nunca quente.\n\nO aroma é suave, com malte de biscoito e pão claro, acompanhado de notas florais, cítricas e herbais do lúpulo. Na boca, a doçura do malte é baixa a média e o amargor, moderado, termina em um final seco, limpo e refrescante, feito para beber com vontade.",
+        origem:"Originária da Inglaterra, surgiu na década de 1980 como resposta das cervejarias britânicas ao avanço das lagers claras nos pubs. Ofereceu a quem preferia cervejas douradas e refrescantes uma opção com a tradição da ale inglesa.\n\nUsa maltes claros e lúpulos ingleses, e às vezes americanos, com fermentação ale limpa e de 3,8% a 5,0% de álcool.",
+        acomp:"Combina com pratos leves, que não escondem o malte delicado e o amargor discreto:\n· Frutos do mar: camarão, peixes brancos grelhados, vieiras\n· Carnes leves: frango grelhado, peito de peru, presunto\n· Queijos: ricota, minas frescal, muçarela de búfala, cheddar suave\n· Massas e vegetais: saladas, legumes grelhados, risoto de limão\n· Sobremesas: tortas de frutas leves, bolo de laranja\n\nServiço: 8–10°C, em copo pint ou caneca."
     },
     'english-ipa':{
-        sensorial:"Estilo inglês clássico, a origem de todas as IPAs. Aroma de lúpulo herbal, terroso e floral, com pão tostado e casca de laranja do malte e da levedura. Corpo médio-leve, amargor firme e seco, final persistente e elegante, menos cítrico que as IPAs americanas.",
-        harmonizacao:"Combina com peixe empanado com batatas fritas, carnes assadas, hambúrguer, embutidos e queijos curados como o cheddar. O amargor limpa o paladar de pratos gordurosos.",
-        tecnica:"Originária da Inglaterra do século XVIII, quando mais lúpulo e mais álcool ajudavam a cerveja a resistir às longas viagens de navio até a Índia. Usa maltes ingleses, lúpulos como Fuggles e East Kent Goldings e levedura inglesa de ésteres frutados leves. A água rica em sulfatos de Burton upon Trent ajudou a definir o perfil seco e amargo."
+        cps:"A English IPA é uma ale dourada a âmbar-claro, de corpo médio-leve e espuma branca a off-white persistente. O lúpulo inglês é o protagonista, mas com elegância: o aroma é herbal, terroso e floral, apoiado por malte de pão tostado e biscoito e por ésteres frutados leves, como casca de laranja.\n\nNa boca, o amargor é firme e seco, sem a explosão cítrica das IPAs americanas, e a doçura de malte é baixa a média. O final é seco, com amargor persistente e equilibrado e retrogosto de lúpulo herbal.",
+        origem:"Originária da Inglaterra do século XVIII. A cerveja era enviada de Londres à Índia britânica, e mais lúpulo e mais álcool ajudavam a conservá-la na longa viagem de navio, o que deu origem ao nome India Pale Ale.\n\nA água rica em sulfatos de Burton upon Trent realça o amargor seco, e os lúpulos Fuggles e East Kent Goldings são clássicos do estilo. Tem de 5,0% a 7,5% de álcool.",
+        acomp:"Combina com pratos robustos, de sabor marcante, que aguentam o amargor firme:\n· Frutos do mar: peixe empanado com batatas fritas, camarão frito\n· Carnes: rosbife, cordeiro assado, hambúrguer, embutidos\n· Queijos: cheddar curado, Stilton, Red Leicester\n· Massas e vegetais: tortas salgadas, batatas assadas, cogumelos\n· Sobremesas: tortas de maçã, bolo de gengibre\n\nServiço: 10–12°C, em copo pint ou tulipa."
     },
     'dark-mild':{
-        sensorial:"Cerveja inglesa de pub, leve e escura. Aroma de pão tostado, caramelo e um toque de chocolate e frutas secas. Corpo leve, doçura suave e amargor baixo, com final macio e seco, ideal para beber com calma.",
-        harmonizacao:"Combina com carnes assadas, embutidos, tortas salgadas, ensopados leves e queijos suaves. Nas sobremesas, caramelo e pão de mel.",
-        tecnica:"Originária da Inglaterra, é a cerveja histórica dos trabalhadores da Revolução Industrial, feita para ser bebida em quantidade sem pesar. Combina malte claro com maltes caramelo e chocolate, tem baixíssimo teor alcoólico (3,0% a 3,8%) e lúpulo apenas de apoio."
+        cps:"A Dark Mild é uma ale inglesa escura e leve, de cor âmbar-escuro a marrom-avermelhado e espuma bege de curta a média duração. O corpo é leve e a carbonatação, baixa, o que a torna macia e fácil de beber.\n\nO aroma lembra pão tostado, caramelo e um toque de chocolate, às vezes com frutas secas. A doçura de malte é suave e o amargor, baixo; o final é seco ou levemente adocicado, sem aspereza do torrado e com baixíssimo teor alcoólico.",
+        origem:"Originária da Inglaterra, é a cerveja de pub dos trabalhadores da Revolução Industrial, feita para ser bebida em quantidade sem pesar. O nome Mild (suave) indica uma cerveja jovem e pouco amarga, em oposição às ales envelhecidas.\n\nCombina malte claro com maltes caramelo e chocolate, lúpulo apenas de apoio e fermentação ale, com de 3,0% a 3,8% de álcool.",
+        acomp:"Combina com pratos caseiros e reconfortantes, de sabor suave a médio:\n· Carnes: assados, linguiças, tortas de carne, presunto\n· Queijos: cheddar suave, queijo prato, Cheshire\n· Massas e vegetais: ensopados leves, batatas, cogumelos\n· Defumados e embutidos: bacon, salsichas\n· Sobremesas: pudim de caramelo, pão de mel, bolo de nozes\n\nServiço: 10–12°C, em copo pint ou caneca."
     },
     'oatmeal-stout':{
-        sensorial:"Stout inglesa de textura sedosa. Aroma de café, chocolate e malte tostado com leve doçura. Corpo cremoso e macio, sabor de café com leite e cacau, amargor suave do tostado e final redondo, sem aspereza.",
-        harmonizacao:"Combina com sobremesas de chocolate, brownie, sorvete de creme, ostras e carnes defumadas ou grelhadas. Também com queijos cremosos e cogumelos.",
-        tecnica:"Originária da Inglaterra vitoriana, quando a aveia e a cerveja escura eram associadas a nutrição e vigor. A aveia adicionada ao malte dá o corpo sedoso e cremoso, e os maltes torrados trazem cor, café e chocolate. Tem de 4,2% a 5,9% de álcool e amargor moderado."
+        cps:"A Oatmeal Stout é uma stout de cor marrom-escura a negra, com espuma cremosa, cor de café com leite e boa persistência. A aveia dá corpo médio e uma textura sedosa e macia, com sensação de cremosidade na boca.\n\nO aroma traz café, chocolate e malte tostado, com leve doçura de caramelo. O sabor é suave e redondo: cacau e café com leite, doçura moderada e amargor torrado sem aspereza. O final é macio, levemente doce a seco, e o teor alcoólico é moderado.",
+        origem:"Originária da Inglaterra vitoriana, quando cervejas escuras com aveia eram vendidas como nutritivas e revigorantes. Depois de quase desaparecer, o estilo foi revivido no século XX e ganhou projeção mundial com cervejarias inglesas tradicionais, como a Samuel Smith's.\n\nA aveia ocupa uma parte do malte e é responsável pela sedosidade. Tem de 4,2% a 5,9% de álcool.",
+        acomp:"Combina com pratos e sobremesas cremosos e achocolatados:\n· Frutos do mar: ostras cruas, mariscos\n· Carnes: costela, carnes defumadas, cordeiro assado\n· Queijos: queijo de cabra, Gouda defumado, queijos cremosos\n· Massas e vegetais: cogumelos salteados, polenta\n· Sobremesas: brownie, mousse de chocolate, sorvete de creme\n\nServiço: 10–12°C, em copo pint ou caneca."
     },
     'barleywine':{
-        sensorial:"A mais forte das ales inglesas. Aroma intenso de caramelo, toffee, frutas secas, passas e mel. Corpo cheio e licoroso, doçura de malte equilibrada pelo lúpulo e calor alcoólico suave. Pede para ser degustada devagar.",
-        harmonizacao:"Combina com queijos azuis e curados, carnes de caça, cordeiro e sobremesas com frutas secas, nozes e caramelo. Boa para o fim da refeição, como um vinho de sobremesa.",
-        tecnica:"Originária da Inglaterra, o nome 'vinho de cevada' destaca uma cerveja tão forte quanto um vinho. Feita com muito malte e fermentação longa, chega a 8% a 12% de álcool. Melhora com meses ou anos de maturação, ganhando notas de xerez e frutas secas."
+        cps:"A English Barleywine é a ale inglesa mais forte e complexa. A cor vai do âmbar profundo ao marrom-acobreado, com espuma baixa a média e boa clareza. O corpo é cheio e licoroso, com viscosidade perceptível.\n\nO aroma é rico: caramelo, toffee, passas, ameixa, figo e mel, às vezes com notas de xerez e de madeira com o tempo. Na boca, a doçura intensa do malte é equilibrada por amargor firme, e o calor alcoólico, macio e confortável, aquece sem queimar. O final é longo e vinoso.",
+        origem:"Originária da Inglaterra, o nome barley wine (vinho de cevada) vem de uma cerveja com a força de um vinho, e não de uma bebida feita de uvas. Cervejarias inglesas, como a Bass, de Burton upon Trent, popularizaram o estilo.\n\nFeita com muito malte e fermentação longa, tem de 8,0% a 12,0% de álcool. Pode ser guardada por meses ou anos, ganhando notas de xerez e frutas secas.",
+        acomp:"Combina com pratos intensos e sobremesas, para beber aos poucos, como um vinho de sobremesa:\n· Carnes: cordeiro, caça, pato, assados com molhos escuros\n· Queijos: azuis (Stilton, Gorgonzola), cheddar muito curado, queijos de longa maturação\n· Massas e vegetais: risotos de cogumelos, nozes e castanhas\n· Frutas e doces: figos, tâmaras, frutas secas\n· Sobremesas: pudim de caramelo, torta de nozes, bolo de frutas\n\nServiço: 12–14°C, em taça snifter ou copo tulipa."
     },
     'irish-red-ale':{
-        sensorial:"Cerveja irlandesa focada no malte. Aroma de caramelo, toffee e pão tostado. Corpo médio-leve, doçura suave e um toque de torrado seco no final, que dá a cor avermelhada e termina limpo, com amargor discreto.",
-        harmonizacao:"Combina com carnes grelhadas, ensopados, hambúrguer, linguiças, pratos com batata e queijos de média maturação. Acompanha bem a culinária de pub.",
-        tecnica:"Originária da Irlanda, é uma ale moderada e acessível, com cor avermelhada dada por uma pequena porção de cevada torrada. Base de malte claro e caramelo, lúpulo discreto e fermentação ale limpa, com 3,8% a 5,0% de álcool."
+        cps:"A Irish Red Ale é uma ale de cor âmbar a vermelho-cobre, clara e brilhante, com espuma off-white. O corpo é médio-leve, com carbonatação moderada e sensação macia.\n\nO aroma é de malte, com caramelo e toffee, e às vezes um toque amanteigado ou de torrado leve. A doçura de malte é baixa a média e o amargor, discreto, com um leve toque de cevada torrada no final, que a deixa seca e limpa. O lúpulo é apenas de apoio.",
+        origem:"Originária da Irlanda, onde as ales avermelhadas são tradição nos pubs. A cor vem de uma pequena porção de cevada torrada, e não de um malte vermelho especial.\n\nÉ uma cerveja de beber fácil e muito associada ao Dia de São Patrício. Tem de 3,8% a 5,0% de álcool.",
+        acomp:"Combina com pratos de pub, de sabor caseiro:\n· Carnes: ensopado irlandês, cordeiro, hambúrguer, linguiças\n· Peixes e frutos do mar: peixe frito, salmão grelhado\n· Queijos: cheddar irlandês, Gouda, queijos de média maturação\n· Massas e vegetais: pratos com batata, repolho, cogumelos\n· Sobremesas: tortas de maçã, pão de mel\n\nServiço: 8–10°C, em copo pint."
     },
     'dry-stout':{
-        sensorial:"Stout irlandesa clássica. Aroma de café torrado e cacau amargo. Corpo leve a médio, sabor seco de café e chocolate amargo, colarinho cremoso e final seco com amargor torrado marcante, apesar do baixo teor alcoólico.",
-        harmonizacao:"Combina com ostras e frutos do mar, carnes assadas e defumadas, ensopados, queijos fortes e sobremesas de chocolate amargo.",
-        tecnica:"Originária da Irlanda; a Guinness, em Dublin, popularizou o estilo a partir de 1759. A cevada torrada não maltada dá a cor negra e o amargor seco de café. É uma cerveja de baixo álcool (4,0% a 5,0%), cuja cremosidade vem do corpo leve e do colarinho denso."
+        cps:"A Dry Stout é uma cerveja de cor negra a marrom muito escura, com colarinho cremoso e persistente, bege a marrom-claro. O corpo é leve a médio, e a cremosidade vem da carbonatação baixa e do colarinho denso, e não do corpo ou do álcool.\n\nO aroma é de café torrado, cacau amargo e, às vezes, notas de alcaçuz. Na boca, o sabor é seco, de café e chocolate amargo, com amargor torrado marcante, mas sem doçura. O final é seco, com leve acidez e retrogosto de café.",
+        origem:"Originária da Irlanda, onde a Guinness, em Dublin, popularizou o estilo a partir de 1759. A cevada torrada não maltada dá o amargor seco e a cor negra.\n\nTem de 4,0% a 5,0% de álcool, o que mostra que cor escura não significa cerveja forte.",
+        acomp:"Combina com pratos salgados e de sabor intenso e com sobremesas amargas:\n· Frutos do mar: ostras, mariscos, camarão\n· Carnes: assados, cordeiro, linguiças, carnes defumadas\n· Queijos: cheddar curado, queijos fortes e salgados\n· Massas e vegetais: ensopados, batatas, cogumelos\n· Sobremesas: chocolate amargo, brownie, tiramisù\n\nServiço: 7–9°C, em copo pint."
     },
     'munich-helles':{
-        sensorial:"Lager clara bávara, suave e redonda. Aroma delicado de malte, pão fresco e um toque de mel, com lúpulo nobre quase imperceptível. Corpo médio-leve, final limpo e levemente doce, com amargor discreto: a cerveja de caneca dos biergartens.",
-        harmonizacao:"Combina com salsichas, joelho de porco, pretzel, frango assado, pratos de batata e queijos suaves. Ótima para acompanhar refeições longas.",
-        tecnica:"Originária de Munique, na Alemanha, criada em 1894 pela cervejaria Spaten como resposta às lagers claras estilo Pilsen vindas da Boêmia. Feita com malte Pilsner alemão, lúpulos nobres de baixo amargor e fermentação lager com maturação a frio prolongada. Tem de 4,7% a 5,4% de álcool."
+        cps:"A Munich Helles é uma lager de cor amarelo-palha a dourado-claro, com excelente clareza e espuma branca densa e persistente. O corpo é médio-leve e a carbonatação, moderada.\n\nO aroma é de malte Pilsner, com pão fresco, mel e grãos, e o lúpulo nobre aparece apenas como um toque floral ou herbal suave. O sabor é maltado e levemente adocicado, com amargor discreto, e o final é limpo, redondo e macio, sem aspereza.",
+        origem:"Originária de Munique, na Alemanha, criada em 1894 pela cervejaria Spaten como resposta às lagers claras estilo Pilsen, que ganhavam espaço sobre as escuras bávaras da época.\n\nA ênfase é no malte e na suavidade, e não no lúpulo, o que a diferencia da Pilsen. É a cerveja clássica dos biergartens, as cervejarias ao ar livre. Tem de 4,7% a 5,4% de álcool.",
+        acomp:"Combina com a mesa bávara e com pratos de sabor suave a médio:\n· Carnes: salsichas brancas e grelhadas, joelho de porco, frango assado\n· Peixes e frutos do mar: peixes grelhados, truta\n· Queijos: queijos suaves e cremosos, obatzda\n· Massas e vegetais: pretzel, salada de batata, repolho\n· Sobremesas: strudel de maçã, bolos simples\n\nServiço: 6–8°C, em caneca ou copo cilíndrico."
     },
     'vienna-lager':{
-        sensorial:"Lager âmbar elegante e equilibrada. Aroma de pão tostado e casca de pão, com leve caramelo. Corpo médio, malte suave sem doçura excessiva e final limpo e seco, com amargor moderado.",
-        harmonizacao:"Combina com churrasco, carnes grelhadas, pizza, culinária mexicana e queijos de média maturação.",
-        tecnica:"Originária de Viena, na Áustria, criada em 1841 por Anton Dreher com o malte vienense, levemente tostado. O estilo chegou ao México com cervejeiros europeus e influenciou rótulos mexicanos. Fermentação lager limpa, com 4,7% a 5,5% de álcool."
+        cps:"A Vienna Lager é uma lager de cor âmbar-claro a cobre, límpida e com espuma off-white de boa persistência. O corpo é médio-leve e a carbonatação, moderada.\n\nO aroma traz pão tostado, casca de pão e leve caramelo, sem doçura excessiva. O sabor é maltado e elegante, com amargor moderado que equilibra o malte, e o final é limpo e seco, que convida a mais um gole.",
+        origem:"Originária de Viena, na Áustria, criada em 1841 por Anton Dreher, que usou o malte vienense, levemente tostado, em fermentação lager. Foi uma das primeiras lagers de cor âmbar do mundo.\n\nCom a emigração de cervejeiros europeus, o estilo chegou ao México, onde influenciou cervejas locais. Tem de 4,7% a 5,5% de álcool.",
+        acomp:"Combina com carnes grelhadas e com pratos de sabor médio:\n· Carnes: churrasco, costelinha, schnitzel, linguiças\n· Peixes e frutos do mar: peixes grelhados, camarão\n· Queijos: Gouda, Emmental, queijos de média maturação\n· Massas e vegetais: pizza, culinária mexicana, legumes assados\n· Sobremesas: strudel, tortas de maçã, bolos de nozes\n\nServiço: 6–8°C, em caneca ou copo pint."
     },
     'doppelbock':{
-        sensorial:"Lager forte e maltada. Aroma intenso de pão, toffee, ameixa e passas, com notas de chocolate. Corpo cheio e macio, doçura de malte presente, calor alcoólico suave e final limpo, com pouco lúpulo.",
-        harmonizacao:"Combina com carnes assadas, pato, javali e caça, queijos fortes e sobremesas com caramelo, frutas secas ou torta de maçã.",
-        tecnica:"Originária de Munique, na Alemanha, criada no século XVII por monges da Ordem dos Mínimos, os Paulaner, como 'pão líquido' para o período do jejum. O nome 'Salvator' deu origem ao costume de terminar o nome do estilo em '-ator'. Muito malte, fermentação lager e longa maturação a frio, com 7,0% a 10,0% de álcool."
+        cps:"A Doppelbock é uma lager forte e maltada, de cor âmbar-escuro a marrom-avermelhado, com espuma cremosa, bege, que dura pouco por causa do álcool. O corpo é cheio e macio.\n\nO aroma é intenso: pão tostado, toffee, ameixa, passas e, às vezes, chocolate. O sabor é rico e maltado, com doçura marcante equilibrada por pouco lúpulo, e o álcool aquece suavemente, sem aspereza. O final é limpo, apesar da riqueza, e levemente doce.",
+        origem:"Originária de Munique, na Alemanha, criada no século XVII por monges da Ordem dos Mínimos, os Paulaner, como pão líquido para o período do jejum da Quaresma, quando o alimento sólido era proibido.\n\nO nome Salvator, dado à cerveja original, deu origem à tradição de terminar o nome dos estilos em -ator. Tem de 7,0% a 10,0% de álcool e longa maturação a frio.",
+        acomp:"Combina com pratos intensos e de sabor marcante:\n· Carnes: pato, javali, caça, assados com molho escuro\n· Queijos: queijos fortes e curados, Gouda envelhecido\n· Massas e vegetais: cogumelos, castanhas, repolho roxo\n· Defumados: presunto defumado, costela\n· Sobremesas: pudim de caramelo, torta de maçã, bolos de frutas secas\n\nServiço: 10–12°C, em copo tulipa ou caneca."
     },
     'weissbier':{
-        sensorial:"Cerveja de trigo bávara, turva e cremosa. Aroma marcante de banana madura e cravo, com toque de baunilha e pão de trigo. Corpo leve a médio, alta carbonatação, sabor suave e refrescante, quase sem amargor.",
-        harmonizacao:"Combina com salsicha branca bávara, saladas, frutos do mar, culinária asiática leve, queijos cremosos e brunch. A acidez suave e a carbonatação realçam pratos delicados.",
-        tecnica:"Originária da Baviera, na Alemanha, com raízes medievais e produção controlada pela nobreza bávara por séculos. Pelo menos metade do malte é de trigo, e a levedura de Weissbier produz os ésteres de banana e os fenóis de cravo típicos. Tem de 4,3% a 5,6% de álcool e baixo amargor."
+        cps:"A Weissbier (ou Hefeweizen) é uma cerveja de trigo de cor amarelo-palha a dourado, turva pela levedura, com espuma branca, alta e muito persistente. O corpo é médio-leve e a carbonatação, alta.\n\nO aroma é inconfundível: banana madura, cravo e, às vezes, baunilha ou chiclete, sobre um fundo de pão de trigo. Na boca, é macia, cremosa e refrescante, com doçura baixa e quase nenhum amargor. O final é seco a levemente doce, com acidez suave.",
+        origem:"Originária da Baviera, na Alemanha, com raízes medievais. Durante séculos, a produção de cerveja de trigo foi controlada pela nobreza bávara, e o estilo só se popularizou entre as cervejarias comuns no século XIX.\n\nO trigo é pelo menos metade do malte, e a levedura de Weissbier produz os ésteres de banana e os fenóis de cravo. Tem de 4,3% a 5,6% de álcool.",
+        acomp:"Combina com pratos leves e com o brunch bávaro:\n· Carnes: salsicha branca bávara (Weißwurst), presunto, frango\n· Peixes e frutos do mar: salmão defumado, camarão, mexilhões\n· Queijos: queijos cremosos, queijo de cabra, Emmental\n· Massas e vegetais: saladas, culinária asiática leve, curry suave\n· Sobremesas: tortas de frutas, strudel, panquecas com frutas\n\nServiço: 6–8°C, em copo alto de trigo (Weizen)."
     },
     'kolsch':{
-        sensorial:"Cerveja delicada e cristalina de Colônia. Aroma sutil de frutas brancas, como maçã e pera, com pão fresco e flores. Corpo leve, sabor limpo com fundo de malte e amargor suave, final seco e refrescante.",
-        harmonizacao:"Combina com salsichas, peixes grelhados, saladas, petiscos e pratos leves. Em Colônia acompanha o Halve Hahn, pão de centeio com queijo.",
-        tecnica:"Originária de Colônia (Köln), na Alemanha, onde o nome é protegido por convenção entre as cervejarias locais. Estilo híbrido: fermentação ale em temperatura fria, seguida de maturação a frio como uma lager. Malte Pilsner e lúpulos nobres, com 4,4% a 5,2% de álcool, servida em copos finos de 200 ml."
+        cps:"A Kölsch é uma cerveja de cor amarelo-palha a dourado, brilhante e cristalina, com espuma branca delicada e de média persistência. O corpo é leve e a carbonatação, média.\n\nO aroma é sutil, com pão fresco, frutas brancas como maçã e pera e um toque floral do lúpulo. O sabor é limpo e delicado, com leve doçura do malte, amargor suave e um final seco e refrescante. Não tem notas agressivas, e a elegância é sua principal característica.",
+        origem:"Originária de Colônia (Köln), na Alemanha, onde só as cervejarias da cidade podem usar o nome, graças a uma convenção firmada em 1986. É uma cerveja de estilo híbrido: fermentação ale em temperatura fria, seguida de maturação a frio como uma lager.\n\nÉ servida em copos cilíndricos finos, chamados Stange, de 200 ml, e o garçom repõe até o cliente cobrir o copo com o descanso. Tem de 4,4% a 5,2% de álcool.",
+        acomp:"Combina com pratos leves e com a culinária simples de Colônia:\n· Carnes: salsichas, frango grelhado, presunto\n· Peixes e frutos do mar: peixes brancos, salmão, camarão\n· Queijos: queijos suaves, Halve Hahn (pão de centeio com queijo)\n· Massas e vegetais: saladas, aspargos, pratos leves\n· Sobremesas: tortas de frutas, bolos simples\n\nServiço: 6–8°C, em copo Stange (cilíndrico e fino)."
     },
     'marzen':{
-        sensorial:"Lager de Oktoberfest, maltada e festiva. Aroma de pão tostado, casca de pão e leve caramelo. Corpo médio, doçura de malte equilibrada, lúpulo nobre discreto e final limpo e seco que pede mais um gole.",
-        harmonizacao:"Combina com churrasco, carnes assadas, linguiça, pratos com batata e repolho, pretzel e queijos de sabor médio.",
-        tecnica:"Originária da Baviera, na Alemanha: o nome vem de 'março' (März), mês em que era produzida e depois guardada em cavernas frias até a festa de outono. Maltes de Munique e de Viena, fermentação lager e longa maturação a frio, com 5,8% a 6,3% de álcool."
+        cps:"A Märzen é uma lager de cor âmbar a cobre, límpida, com espuma off-white cremosa e de boa persistência. O corpo é médio e a carbonatação, moderada.\n\nO aroma é de malte, com pão tostado, casca de pão e leve caramelo, e o lúpulo nobre aparece de forma discreta. O sabor é maltado e rico, mas bem equilibrado, com doçura média e amargor moderado, e o final é limpo, levemente seco, que pede mais um gole.",
+        origem:"Originária da Baviera, na Alemanha. O nome vem de março (März), mês em que a cerveja era produzida e depois guardada em cavernas frias até o fim do verão, quando o calor impedia a produção.\n\nÉ a cerveja tradicional da Oktoberfest, em Munique, embora a festa hoje use versões mais claras. Tem de 5,8% a 6,3% de álcool.",
+        acomp:"Combina com a mesa de festa e com pratos de sabor médio a intenso:\n· Carnes: churrasco, joelho de porco, linguiça, frango assado\n· Queijos: queijos de sabor médio, queijo defumado\n· Massas e vegetais: pretzel, repolho, salada de batata\n· Peixes: trutas grelhadas e defumadas\n· Sobremesas: strudel de maçã, bolos de nozes\n\nServiço: 7–9°C, em caneca."
     },
     'schwarzbier':{
-        sensorial:"Lager preta suave. Aroma de chocolate amargo e café leve, sem aspereza. Corpo médio-leve, sabor limpo de malte torrado, amargor moderado e final seco, com uma delicadeza que surpreende pela cor escura.",
-        harmonizacao:"Combina com carnes grelhadas e defumadas, linguiças, costela, queijos de sabor médio e sobremesas de chocolate.",
-        tecnica:"Originária da Alemanha oriental (Saxônia e Turíngia), com registros que remontam ao século XIV e referência na cidade de Bad Köstritz. Usa maltes escuros em pouca quantidade e fermentação lager, o que dá a cor preta sem o amargor áspero das stouts. Tem de 4,4% a 5,4% de álcool."
+        cps:"A Schwarzbier é uma lager de cor marrom-escura a negra, com reflexos rubi à luz, clara e com espuma cremosa, bege a marrom, de boa persistência. O corpo é médio-leve e a carbonatação, moderada.\n\nO aroma é de malte tostado leve, com chocolate amargo e café suave. O sabor é limpo e suave, com amargor moderado do torrado, sem aspereza, e o final é seco, com leve toque de chocolate. É escura de cor, mas leve de corpo e fácil de beber.",
+        origem:"Originária da Alemanha oriental (Saxônia e Turíngia), onde cervejas escuras são produzidas desde a Idade Média. Bad Köstritz, na Turíngia, é a cidade mais associada ao estilo.\n\nUsa maltes escuros em pouca quantidade e fermentação lager, o que dá a cor preta sem o amargor áspero das stouts. É conhecida como lager preta. Tem de 4,4% a 5,4% de álcool.",
+        acomp:"Combina com carnes grelhadas e defumadas e com pratos de sabor médio:\n· Carnes: churrasco, costela, linguiças, carnes assadas\n· Peixes e frutos do mar: salmão grelhado, peixes defumados\n· Queijos: queijos de sabor médio, queijos defumados\n· Massas e vegetais: cogumelos, legumes assados, pratos com batata\n· Sobremesas: bolo de chocolate, pudim, tortas de nozes\n\nServiço: 7–9°C, em caneca ou copo tulipa."
     },
     'witbier':{
-        sensorial:"Cerveja de trigo belga, turva e refrescante. Aroma de casca de laranja, coentro e trigo fresco. Corpo leve e cremoso, sabor cítrico e levemente apimentado, acidez suave e final seco, quase sem amargor.",
-        harmonizacao:"Combina com saladas, frutos do mar, ceviche, culinária tailandesa e vietnamita, pratos com cítricos e queijo de cabra. Costuma ser servida com uma fatia de laranja.",
-        tecnica:"Originária da Bélgica, de tradição medieval em Hoegaarden e reavivada por Pierre Celis em 1966. Usa trigo não maltado, casca de laranja e coentro, com fermentação ale. Tem de 4,5% a 5,5% de álcool."
+        cps:"A Witbier é uma cerveja de trigo de cor amarelo-palha muito clara, turva e com espuma branca, alta e persistente. O corpo é leve e a carbonatação, alta.\n\nO aroma é de casca de laranja, coentro e trigo fresco, com um toque de especiarias e, às vezes, de mel. O sabor é macio e cremoso, levemente ácido e cítrico, com amargor muito baixo. O final é seco e refrescante, ideal para dias quentes.",
+        origem:"Originária da Bélgica, com tradição medieval na região de Hoegaarden, onde o estilo quase desapareceu na década de 1950. Foi revivido em 1966 por Pierre Celis, um leiteiro local que abriu uma cervejaria para salvar a receita. Wit significa branca, pela aparência turva.\n\nUsa trigo não maltado, casca de laranja e coentro, com fermentação ale. Tem de 4,5% a 5,5% de álcool.",
+        acomp:"Combina com pratos leves, frescos e cítricos:\n· Frutos do mar: ceviche, mexilhões, camarão, ostras\n· Carnes leves: frango grelhado, peixe grelhado\n· Queijos: queijo de cabra, ricota, queijos cremosos\n· Massas e vegetais: saladas, culinária tailandesa e vietnamita\n· Sobremesas: tortas de limão, sorvete de frutas cítricas\n\nServiço: 4–6°C, em copo largo ou cálice, com fatia de laranja, se desejado."
     },
     'belgian-dubbel':{
-        sensorial:"Ale belga escura e complexa. Aroma de ameixa, uva-passa, figo e caramelo, com leve toque de especiarias. Corpo médio, doçura de malte escuro equilibrada, sabor de pão e frutas secas, final seco e carbonatação viva.",
-        harmonizacao:"Combina com carnes assadas, pato, cogumelos, queijos de abadia e sobremesas com frutas escuras, chocolate ou caramelo.",
-        tecnica:"Originária da Bélgica, nos mosteiros trapistas, como a abadia de Westmalle. Feita com maltes escuros, açúcar cande belga e levedura belga que produz ésteres de frutas escuras. Tem de 6,0% a 7,6% de álcool e amargor baixo."
+        cps:"A Belgian Dubbel é uma ale de cor âmbar-escuro a marrom-avermelhado, com reflexos de rubi, e espuma cremosa, bege, de boa persistência. O corpo é médio e a carbonatação, alta.\n\nO aroma é complexo e frutado: ameixa, uva-passa, figo e caramelo, com leve toque de especiarias e de chocolate. O sabor é maltado e rico, com doçura moderada que não enjoa e amargor baixo. O final é seco e macio, com álcool discreto e retrogosto de frutas escuras.",
+        origem:"Originária da Bélgica, desenvolvida nos mosteiros trapistas, como a abadia de Westmalle, que produziu uma Dubbel a partir de meados do século XIX. As cervejas trapistas eram feitas por monges para sustentar o mosteiro.\n\nUsa maltes escuros, açúcar cande belga e levedura belga, que produz os ésteres de frutas escuras. Dubbel (dupla) indica uma cerveja mais forte que a simples. Tem de 6,0% a 7,6% de álcool.",
+        acomp:"Combina com pratos de sabor intenso e com sobremesas:\n· Carnes: pato, cordeiro, assados, carne de panela\n· Queijos: queijos de abadia, queijos de média e longa maturação\n· Massas e vegetais: cogumelos, risotos, castanhas\n· Frutos do mar: mexilhões em molho, peixes com molho escuro\n· Sobremesas: pudim de caramelo, chocolate, tortas de frutas escuras\n\nServiço: 10–12°C, em cálice ou taça."
     },
     'belgian-tripel':{
-        sensorial:"Ale belga dourada que engana na força. Aroma de pera, laranja, mel e pimenta suave. Corpo médio-leve, sabor frutado e levemente apimentado, carbonatação alta e final seco, com calor alcoólico discreto.",
-        harmonizacao:"Combina com aves, peixes em molho cremoso, risotos, queijos macios como o brie e culinária levemente picante.",
-        tecnica:"Originária da Bélgica, popularizada pela abadia trapista de Westmalle em 1956. Malte Pilsner e açúcar mantêm o corpo leve apesar do álcool (7,5% a 9,5%), e a levedura belga entrega ésteres frutados e fenóis de especiarias."
+        cps:"A Belgian Tripel é uma ale de cor amarelo-dourado a dourada, brilhante, com espuma branca, cremosa e muito persistente. O corpo é médio-leve e a carbonatação, alta.\n\nO aroma é frutado e especiado: pera, laranja, banana, pimenta-preta e coentro, com leve doçura de mel. O sabor é complexo e seco, com doçura de malte moderada, amargor equilibrado e o álcool presente, porém macio. O final é seco e efervescente, e engana pela força, que só se percebe depois.",
+        origem:"Originária da Bélgica, popularizada pela abadia trapista de Westmalle, que lançou a sua Tripel em 1956 e definiu o padrão do estilo. Tripel (tripla) refere-se a uma cerveja mais forte que a Dubbel.\n\nO malte Pilsner e o açúcar mantêm o corpo leve apesar do álcool, e a levedura belga entrega os ésteres frutados e os fenóis de especiarias. Tem de 7,5% a 9,5% de álcool.",
+        acomp:"Combina com pratos delicados e com um toque picante:\n· Frutos do mar: mexilhões, camarão, peixes em molho cremoso\n· Carnes leves: frango, vitela, aves com ervas\n· Queijos: brie, camembert, queijos cremosos e de abadia\n· Massas e vegetais: risotos, aspargos, culinária levemente picante\n· Sobremesas: tortas de frutas, crème brûlée\n\nServiço: 7–9°C, em copo tulipa ou cálice."
     },
     'golden-strong':{
-        sensorial:"Ale belga dourada, efervescente e traiçoeira. Aroma de pera, maçã e cítricos, com pimenta e perfume floral. Corpo leve e muito seco, carbonatação intensa e calor alcoólico escondido por trás da leveza.",
-        harmonizacao:"Combina com frutos do mar, aves, risotos, queijos cremosos e culinária levemente condimentada. Pede pratos delicados, apesar do teor alcoólico.",
-        tecnica:"Originária da Bélgica; a Duvel, da cervejaria Moortgat, em 1923, é a referência do estilo. Malte Pilsner e açúcar dão corpo leve e alto álcool (7,5% a 10,5%), com longa fermentação, refermentação em garrafa e carbonatação muito alta."
+        cps:"A Belgian Golden Strong Ale é um estilo de alta densidade, mas de corpo surpreendentemente leve, resultante de uma atenuação altíssima. Visualmente, varia do amarelo palha ao ouro médio, com clareza brilhante e uma coroa de espuma branca, rochosa e discreta que deixa a clássica “renda belga” no copo. Apesar da potência alcoólica (9,4% ABV), o álcool é percebido de forma macia e condimentada, nunca quente ou solvente.\n\nO aroma é complexo, onde os ésteres frutados — especialmente de frutas de caroço como pera e maçã — lideram, acompanhados por um caráter condimentado e levemente de noz-moscada e do álcool. Um toque floral e perfumado de lúpulo (Styrian Goldings) completa o perfil, enquanto a base de malte permanece quase neutra, com leve doçura de grãos. Na boca, a combinação de amargor baixo e alta carbonatação é um final seco que cria uma sensação de crispidez que realça os sabores frutados e condimentados, com um retrogosto amargo discreto.",
+        origem:"A Duvel é a cerveja que define o estilo Belgian Golden Strong Ale. Produzida pela Duvel Moortgat (Bélgica), representa cerca de 85% da produção da empresa.\n\nCriada por Albert Moortgat após a Primeira Guerra Mundial, inspirada nas Ales inglesas. Ele viajou à Escócia para obter uma cepa especial de levedura — usada até hoje. Lançada como “Victory Ale”, foi rebatizada de Duvel em 1923, após a exclamação de um sapateiro local durante uma degustação.\n\nA Belgian Golden Strong Ale da Rota 8 Cervejaria é produzida com insumos criteriosamente selecionados e de alta qualidade, combinando maltes claros, Candy Sugar e levedura belga. Cada etapa do processo é conduzida com rigoroso controle técnico, desde a mosturação até a fermentação, buscando alcançar elevada graduação alcoólica, corpo leve, final seco e um perfil aromático elegante, com notas frutadas e condimentadas. No envase, o processo de Priming (refermentação na garrafa) garante a alta carbonatação, a espuma cremosa e persistente e a efervescência vibrante que caracterizam esse clássico estilo belga.",
+        acomp:"Combina com pratos que não sobrecarreguem seu final seco e alta carbonatação:\n· Frutos do mar: lagosta, camarão, vieiras, mexilhões\n· Carnes leves: vitela, frango com ervas, presunto cru\n· Queijos: Brie, Camembert, Gouda, Gruyère\n· Massas e vegetais: pesto, molho branco, aspargos\n· Sobremesas cítricas: torta de limão, crème brûlée\n\nServiço: 6–8°C, em copo tulipa."
     },
     'neipa':{
-        sensorial:"IPA turva e suculenta. Aroma explosivo de suco de frutas tropicais: manga, abacaxi, maracujá e laranja. Corpo macio e cremoso, amargor muito baixo e final suave, com sensação de suco de fruta.",
-        harmonizacao:"Combina com tacos, culinária tailandesa e indiana, frango frito, hambúrguer e queijos cremosos. Também com sobremesas cítricas.",
-        tecnica:"Originária dos Estados Unidos, em Vermont e Massachusetts, a partir dos anos 2010. Usa aveia ou trigo no malte, levedura frutada e lupulagem intensa no final da fervura e a frio (dry hop), para aroma máximo e baixo amargor percebido. Tem de 6,0% a 9,0% de álcool."
+        cps:"A New England IPA (NEIPA) é uma IPA de cor amarelo-palha a dourado turvo, de aparência semelhante a um suco, com espuma branca e densa. O corpo é médio a cheio, com textura macia e cremosa, e a carbonatação, média a baixa.\n\nO aroma é explosivo, com suco de frutas tropicais (manga, abacaxi, maracujá), laranja e pêssego, com toque de resina. O sabor reforça a fruta, com amargor muito baixo e doçura aparente, que dão sensação de suco de fruta. O final é macio e suave, sem aspereza.",
+        origem:"Originária dos Estados Unidos, surgiu na região da Nova Inglaterra, principalmente em Vermont e Massachusetts, a partir da década de 2010. É conhecida pela aparência turva, que antes seria um defeito e hoje é uma característica do estilo.\n\nUsa aveia ou trigo no malte, levedura frutada e lupulagem intensa no final da fervura e a frio (dry hop), para aroma máximo e baixo amargor. Tem de 6,0% a 9,0% de álcool.",
+        acomp:"Combina com pratos de sabor forte, picantes e cítricos:\n· Carnes: frango frito, hambúrguer, costela com molho barbecue\n· Frutos do mar: camarão, tacos de peixe, ceviche\n· Queijos: queijos cremosos, queijo de cabra, cheddar suave\n· Massas e vegetais: culinária tailandesa e indiana, curry, tacos\n· Sobremesas: bolo de cenoura, cheesecake, sobremesas cítricas\n\nServiço: 6–8°C, em copo tulipa ou copo próprio para IPA."
     },
     'apa':{
-        sensorial:"Pale ale americana equilibrada. Aroma de lúpulo cítrico e floral, com toranja, pinho e malte de biscoito. Corpo médio-leve, amargor firme e limpo e final seco e refrescante.",
-        harmonizacao:"Combina com hambúrguer, pizza, frango grelhado, tacos e queijos de média maturação.",
-        tecnica:"Originária dos Estados Unidos, marco da cerveja artesanal americana com a Sierra Nevada Pale Ale, criada em Chico, na Califórnia, em 1980. Destacou o lúpulo Cascade em fermentação ale limpa, com 4,5% a 6,2% de álcool."
+        cps:"A American Pale Ale é uma ale de cor dourada a âmbar-claro, brilhante, com espuma branca a off-white, de boa persistência. O corpo é médio-leve e a carbonatação, moderada.\n\nO aroma é de lúpulo americano: citros, toranja, flores e pinho, sobre um fundo de malte de biscoito. O sabor é equilibrado, com amargor firme e limpo, e o malte oferece sustentação sem doçura. O final é seco, refrescante e com retrogosto cítrico.",
+        origem:"Originária dos Estados Unidos, tem como marco a Sierra Nevada Pale Ale, criada em Chico, na Califórnia, em 1980, que apresentou o lúpulo Cascade ao público. Foi a base da revolução da cerveja artesanal americana.\n\nUsa malte claro, lúpulos americanos e fermentação ale limpa. Tem de 4,5% a 6,2% de álcool.",
+        acomp:"Combina com pratos descomplicados, de sabor médio a forte:\n· Carnes: hambúrguer, frango grelhado, costelinha, linguiça\n· Frutos do mar: peixe grelhado, tacos de camarão\n· Queijos: cheddar, queijos de média maturação, queijo de cabra\n· Massas e vegetais: pizza, legumes grelhados, saladas\n· Sobremesas: bolo de cenoura, tortas de frutas\n\nServiço: 6–8°C, em copo pint ou tulipa."
     },
     'american-ipa':{
-        sensorial:"IPA americana aromática e marcante. Aroma intenso de citros, toranja, resina, pinho e frutas tropicais. Corpo médio-leve com malte limpo, amargor firme e persistente e final seco.",
-        harmonizacao:"Combina com comida picante, curry, hambúrguer, costela, tacos e queijos fortes. Contrasta bem com sobremesas como bolo de cenoura.",
-        tecnica:"Originária dos Estados Unidos, evolução da American Pale Ale a partir dos anos 1990, com mais lúpulo e mais álcool. Usa lúpulos americanos como Cascade, Centennial, Citra e Simcoe, malte claro e fermentação limpa. Tem de 5,5% a 7,5% de álcool."
+        cps:"A American IPA é uma ale de cor dourada a âmbar-claro, com espuma branca a off-white, densa e persistente. O corpo é médio-leve a médio e a carbonatação, moderada.\n\nO aroma é intenso e expressivo, com citros, toranja, resina, pinho e frutas tropicais, dependendo dos lúpulos. O sabor é lupulado e marcante, com amargor firme e persistente, e o malte limpo de sustentação. O final é seco ou levemente doce, com retrogosto resinoso e cítrico.",
+        origem:"Originária dos Estados Unidos, evoluiu da American Pale Ale a partir da década de 1990, principalmente na Costa Oeste, com mais lúpulo, mais amargor e mais álcool. Resgatou a tradição inglesa da IPA e a reinterpretou com lúpulos americanos.\n\nUsa lúpulos como Cascade, Centennial, Citra e Simcoe, malte claro e fermentação limpa. Tem de 5,5% a 7,5% de álcool.",
+        acomp:"Combina com pratos picantes e de sabor intenso, que equilibram o amargor:\n· Carnes: hambúrguer, costela, carne de porco, churrasco\n· Frutos do mar: camarão apimentado, tacos de peixe\n· Queijos: cheddar curado, queijos azuis, queijos fortes\n· Massas e vegetais: curry, culinária mexicana, tailandesa e indiana\n· Sobremesas: bolo de cenoura, cheesecake, sobremesas cítricas\n\nServiço: 6–8°C, em copo tulipa ou copo próprio para IPA."
     },
     'session-ipa':{
-        sensorial:"Lupulada e leve, para beber em sessão. Aroma cítrico e tropical, com pinho. Corpo leve, malte discreto, amargor presente porém suave e final seco e fácil, sem pesar.",
-        harmonizacao:"Combina com petiscos, saladas, frango grelhado, tacos, hambúrguer leve e frutos do mar.",
-        tecnica:"Originária dos Estados Unidos, surgiu nos anos 2010 como IPA de baixo álcool, de 3,0% a 5,0%. O nome 'session' vem da tradição dos pubs britânicos de beber por horas. Malte claro simples, lupulagem tardia e corpo leve mantêm o aroma sem o peso da IPA tradicional."
+        cps:"A Session IPA é uma ale de cor dourada a âmbar-claro, com espuma branca e boa persistência. O corpo é leve e a carbonatação, moderada a alta.\n\nO aroma é de lúpulo marcante, com citros, frutas tropicais e pinho, como uma IPA em tamanho menor. O sabor é lupulado e vivo, com amargor presente porém suave, malte discreto e muito pouca doçura. O final é seco e fácil, sem pesar, o que permite beber mais de um copo.",
+        origem:"Originária dos Estados Unidos, surgiu na década de 2010 como resposta da cerveja artesanal ao desejo de beber IPAs sem o peso do álcool. Session vem da tradição dos pubs britânicos, em que se bebe por horas em uma sessão, sem exagero.\n\nTem malte claro simples, lupulagem tardia e corpo leve, para manter o aroma sem a força da IPA tradicional. Tem de 3,0% a 5,0% de álcool.",
+        acomp:"Combina com pratos leves e petiscos, para beber com calma:\n· Carnes: frango grelhado, hambúrguer, espetinhos\n· Frutos do mar: peixe grelhado, camarão, tacos\n· Queijos: queijos frescos, de cabra, cheddar suave\n· Massas e vegetais: saladas, pizza, petiscos fritos\n· Sobremesas: tortas de frutas, bolos cítricos\n\nServiço: 5–7°C, em copo pint ou tulipa."
     },
     'catharina-sour':{
-        sensorial:"Sour brasileira, refrescante e frutada. Aroma vibrante de frutas, com acidez cítrica fresca. Sabor ácido e frutado, corpo leve e seco, carbonatação viva e final limpo e prolongado, com amargor quase imperceptível.",
-        harmonizacao:"Combina com saladas, frutos do mar, ceviche, queijos de cabra, culinária leve e sobremesas de frutas frescas.",
-        tecnica:"Originária do Brasil, criada em Santa Catarina e reconhecida internacionalmente pelo BJCP. A acidez lática vem de bactérias (Lactobacillus) em fermentação ácida, e grandes quantidades de fruta são adicionadas. Corpo leve, trigo frequente para suavidade e amargor mínimo, com 4,0% a 5,5% de álcool."
+        cps:"A Catharina Sour é uma cerveja ácida de cor amarelo-palha a dourada, ou da cor da fruta usada, clara a levemente turva, com espuma branca de pouca duração. O corpo é leve e a carbonatação, média a alta.\n\nO aroma é frutado e vibrante, com a fruta em destaque e uma acidez fresca e limpa. O sabor é ácido, frutado e refrescante, com amargor quase imperceptível, doçura baixa e acidez lática equilibrada. O final é seco, limpo e prolongado, com a fruta presente até o último gole.",
+        origem:"Originária do Brasil, criada em Santa Catarina. O nome vem de Santa Catarina, na grafia antiga, Catharina. É um estilo brasileiro reconhecido internacionalmente pelo BJCP.\n\nA acidez lática vem de bactérias (Lactobacillus), e grandes quantidades de fruta são adicionadas, frequentemente frutas brasileiras. Tem de 4,0% a 5,5% de álcool.",
+        acomp:"Combina com pratos leves, frescos e com toque ácido:\n· Frutos do mar: ceviche, camarão, ostras, peixes brancos\n· Carnes leves: frango grelhado, saladas com carnes frias\n· Queijos: queijo de cabra, ricota, queijos frescos\n· Massas e vegetais: saladas com frutas, culinária leve\n· Sobremesas: sobremesas de frutas frescas, sorvetes e sorbets\n\nServiço: 4–6°C, em copo tulipa ou taça."
     },
     'iga':{
-        sensorial:"Cerveja que dialoga com o vinho. Aroma elegante que mistura malte, frutas e notas de uva, que mudam conforme a variedade usada. Corpo leve a médio, acidez e taninos suaves, sabor vinoso e final seco, complexo e elegante.",
-        harmonizacao:"Combina com queijos, embutidos, massas, risotos e carnes brancas. Com uva tinta, também carnes de sabor médio; com uva branca, frutos do mar.",
-        tecnica:"Originária da Itália, une a tradição vinícola do país à cerveja artesanal. Mosto de uva ou uvas inteiras são adicionados na fervura, na fermentação ou depois dela, com malte base suave para não esconder a uva. O teor alcoólico varia de 4,8% a 10,0%."
+        cps:"A Italian Grape Ale é uma cerveja que dialoga com o vinho. A cor e o aspecto variam conforme a uva: dourada com uvas brancas, rosada a vermelha com uvas tintas, com espuma de média persistência. O corpo é leve a médio e a carbonatação, moderada.\n\nO aroma une malte, frutas e notas de uva, que mudam com a variedade usada, de florais e mel nas brancas a frutas vermelhas nas tintas. O sabor é complexo, com acidez e taninos suaves, doçura baixa e amargor discreto. O final é seco e vinoso, elegante.",
+        origem:"Originária da Itália, nasceu da aproximação entre os cervejeiros artesanais e a tradição vinícola do país, nas últimas décadas. É um estilo reconhecido pelo BJCP.\n\nMosto de uva ou uvas inteiras são adicionados na fervura, na fermentação ou depois dela, com um malte base suave para não esconder a uva. O teor alcoólico varia de 4,8% a 10,0%.",
+        acomp:"Combina com pratos da mesa italiana, como um vinho:\n· Carnes: carnes brancas, porchetta, embutidos\n· Frutos do mar: peixes grelhados, camarão, frutos do mar ao molho\n· Queijos: pecorino, parmesão, queijos de média maturação, gorgonzola\n· Massas e vegetais: massas, risotos, pratos com cogumelos\n· Sobremesas: tortas de frutas, queijos com geleia, biscoitos\n\nServiço: 8–10°C, em taça de vinho ou copo tulipa."
     },
     'pilsen':{
-        sensorial:"Lager clara clássica. Aroma de lúpulo Saaz, herbal, floral e levemente apimentado, com pão e mel suave do malte. Corpo leve a médio, amargor nítido porém macio e final seco, crocante e refrescante.",
-        harmonizacao:"Combina com petiscos, frituras, frutos do mar, pizza, culinária mexicana e pratos leves.",
-        tecnica:"Originária de Plzeň (Pilsen), na Boêmia, atual República Tcheca, criada em 1842 pelo bávaro Josef Groll como a primeira lager clara do mundo. Malte Pilsner, lúpulo Saaz e a água muito macia da região, com fermentação lager e maturação a frio. Tem de 4,2% a 5,4% de álcool."
+        cps:"A Pilsen (Czech Pilsner) é uma lager de cor amarelo-dourado, brilhante e cristalina, com espuma branca, densa e persistente. O corpo é médio-leve a médio e a carbonatação, moderada.\n\nO aroma é de lúpulo Saaz: herbal, floral e levemente apimentado, com pão e mel suave do malte. O sabor é maltado e macio, com amargor nítido, porém suave, e doçura baixa a média. O final é seco, crocante e refrescante, com retrogosto de lúpulo herbal.",
+        origem:"Originária de Plzeň (Pilsen), na Boêmia, atual República Tcheca. Em 1842, o cervejeiro bávaro Josef Groll produziu ali a primeira lager clara do mundo, que mudou a cerveja e originou as Pilsners de todo o planeta.\n\nUsa malte Pilsner, lúpulo Saaz e a água muito macia da região, com fermentação lager e maturação a frio. Tem de 4,2% a 5,4% de álcool.",
+        acomp:"Combina com pratos leves, fritos e com a culinária de bar:\n· Carnes: salsichas, frango frito, hambúrguer, porco assado\n· Frutos do mar: peixes fritos, camarão, bolinhos de peixe\n· Queijos: queijos suaves a médios, queijo frito\n· Massas e vegetais: pizza, culinária mexicana, saladas\n· Petiscos: batata frita, amendoim, pretzel\n\nServiço: 4–6°C, em copo Pilsner (alto e afunilado)."
     }
 };
 
@@ -17681,6 +17682,33 @@ window._r8HifenSuave = function(t) {
         return o;
     });
 };
+// Converte o texto do rótulo em HTML: parágrafos, lista (linhas iniciadas por · • - ) e linha 'Serviço:'.
+window._r8TextoHtml = function(t) {
+    var CSS = 'font-size:16.5px;line-height:1.8;color:#334155;text-align:justify;text-justify:inter-word;hyphens:manual;-webkit-hyphens:manual';
+    var e = function(x) { return window._r8HifenSuave(R8.esc(String(x))); };
+    var out = '', lista = [];
+    var fecha = function() {
+        if (lista.length) {
+            out += '<ul style="margin:6px 0 16px;padding-left:22px;font-size:16px;line-height:1.7;color:#334155;text-align:left">' + lista.join('') + '</ul>';
+            lista = [];
+        }
+    };
+    String(t).split(/\r?\n/).forEach(function(l) {
+        l = l.trim();
+        if (!l) return;
+        var mb = l.match(/^[·•\-–*]\s*(.+)$/);
+        if (mb) {
+            var m = mb[1].match(/^([^:]{2,40}):\s*(.+)$/);
+            lista.push('<li style="margin-bottom:6px">' + (m ? '<b style="color:#2c1810">' + e(m[1]) + ':</b> ' + e(m[2]) : e(mb[1])) + '</li>');
+            return;
+        }
+        fecha();
+        var ms = l.match(/^(Serviço):\s*(.+)$/i);
+        out += '<p style="margin:0 0 12px;' + CSS + '">' + (ms ? '<b style="color:#2c1810">' + e(ms[1]) + ':</b> ' + e(ms[2]) : e(l)) + '</p>';
+    });
+    fecha();
+    return out;
+};
 window._r8TextosDoEstilo = function(info) {
     if (!info || !window.estilosData || !window._r8TextosRotulo) return null;
     for (var k in window.estilosData) {
@@ -17715,7 +17743,7 @@ window._r8HtmlCervejaPub = function(f) {
     var meta = '';
     if (abvTxt) meta += '<div class="pub-meta-item"><span class="pub-meta-label">' + abvLabel + '</span><span class="pub-meta-value">' + esc(abvTxt) + '</span></div>';
     if (ibuTxt) meta += '<div class="pub-meta-item"><span class="pub-meta-label">' + ibuLabel + '</span><span class="pub-meta-value">' + esc(ibuTxt) + '</span></div>';
-    if (info && info.cor && !textoProprio && !fCar && !fSens) meta += '<div class="pub-meta-item"><span class="pub-meta-label">Cor</span><span class="pub-meta-value" style="font-size:14px">' + esc(info.cor) + '</span></div>';
+    if (info && info.cor && !textoProprio && !fSens) meta += '<div class="pub-meta-item"><span class="pub-meta-label">Cor</span><span class="pub-meta-value" style="font-size:14px">' + esc(info.cor) + '</span></div>';
 
     // Linhas compactas (rótulo à esquerda, valor à direita): cabem em qualquer largura de celular
     var linhasProd = [
@@ -17737,28 +17765,34 @@ window._r8HtmlCervejaPub = function(f) {
     };
     var custom = textoProprio;
     var tx = window._r8TextosDoEstilo(info) || {};
-    var padSens = tx.sensorial || (info && info.sensorial) || '';
-    var padHarm = tx.harmonizacao || '';
-    var padTec = tx.tecnica || (info && info.caracteristicas) || '';
+    var padCps = tx.cps || ((info && info.sensorial) || '');
+    var padOrigem = tx.origem || '';
+    var padAcomp = tx.acomp || '';
 
-    // Sempre 3 cards, nesta ordem: Perfil Sensorial, Harmonização, Características Técnicas.
-    // Prioridade de cada card: campo próprio do lote (Ficha Técnica) > texto único
-    // (blocos separados por LINHA EM BRANCO: 1) Perfil Sensorial, 2) Harmonização,
-    // 3) Características Técnicas; um texto único sem linha em branco vira o Perfil Sensorial)
+    // 2 cards de texto + Dados da Produção (último):
+    //  1) Características e Perfil Sensorial (com a sub-seção Origem e Curiosidades)
+    //  2) Sugestões de Acompanhamento
+    // Prioridade de cada parte: campo próprio do lote (Ficha Técnica) > texto único com blocos
+    // separados por uma linha '---' (1 Características e Perfil Sensorial, 2 Origem e Curiosidades,
+    // 3 Sugestões de Acompanhamento; sem '---', o texto único vira Características e Perfil Sensorial)
     // > texto padrão do estilo.
-    var blocos = custom ? custom.split(/\n\s*\n/).map(function(t) { return t.trim(); }).filter(Boolean) : [];
+    var blocos = custom ? custom.split(/\r?\n[ \t]*-{3,}[ \t]*\r?\n/).map(function(t) { return t.trim(); }).filter(Boolean) : [];
     var usaBlocos = blocos.length >= 2;
-    var txtSens = fSens || (usaBlocos ? blocos[0] : custom) || padSens;
-    var txtHarm = fHarm || (usaBlocos ? blocos[1] : '') || padHarm;
-    var txtCar = fCar || (usaBlocos && blocos[2] ? blocos.slice(2).join(' ') : '') || padTec;
-    var pTxt = function(t, sens) {
-        return '<p' + (sens ? ' class="pub-sensorial"' : '') + ' style="' + (sens ? '' : 'color:#334155;') + 'font-size:16.5px;line-height:1.8;text-align:justify;text-justify:inter-word;hyphens:manual;-webkit-hyphens:manual">' + window._r8HifenSuave(esc(t)) + '</p>';
-    };
+    var txtCps = fSens || (usaBlocos ? blocos[0] : custom) || padCps;
+    var txtOrigem = fCar || (usaBlocos ? blocos[1] : '') || padOrigem;
+    var txtAcomp = fHarm || (usaBlocos && blocos[2] ? blocos.slice(2).join('\n') : '') || padAcomp;
 
     var corpo = '';
-    if (txtSens) corpo += secao('fa-wine-glass-alt', 'Perfil Sensorial', pTxt(txtSens, true));
-    if (txtHarm) corpo += secao('fa-utensils', 'Harmonização', pTxt(txtHarm, false));
-    if (txtCar) corpo += secao('fa-cogs', 'Características Técnicas', pTxt(txtCar, false));
+    var card1 = '';
+    if (txtCps) card1 += window._r8TextoHtml(txtCps);
+    if (txtOrigem) {
+        card1 += '<div style="' + (txtCps ? 'margin:22px 0 14px;padding-top:18px;border-top:1px solid #f1e8d6;' : 'margin:0 0 14px;')
+            + 'font-size:12px;font-weight:800;letter-spacing:2.5px;text-transform:uppercase;color:#2c1810">'
+            + '<i class="fas fa-landmark" style="color:#c49a2b;margin-right:8px"></i>Origem e Curiosidades</div>'
+            + window._r8TextoHtml(txtOrigem);
+    }
+    if (card1) corpo += secao('fa-wine-glass-alt', 'Características e Perfil Sensorial', card1);
+    if (txtAcomp) corpo += secao('fa-utensils', 'Sugestões de Acompanhamento', window._r8TextoHtml(txtAcomp));
     corpo += secao('fa-industry', 'Dados da Produção', '<div style="max-width:100%">' + gridProd + '</div>');
 
     return '<div lang="pt-BR" style="max-width:100%;overflow-x:hidden"><div class="pub-hero">'
@@ -20314,10 +20348,10 @@ if(document.readyState === 'loading'){
         </div>
 
         <div class="secao-obs"><label><i class="fas fa-pen"></i> Anotações Técnicas</label><textarea id="anotacoesProducao" placeholder="-"></textarea></div>
-        <div class="secao-obs"><label><i class="fas fa-wine-bottle"></i> Características e Perfil Sensorial (opcional)</label><textarea id="caracteristicasPersonalizadasProducao" placeholder="Deixe em branco para usar a descrição padrão do estilo. Preencha aqui para uma descrição específica deste lote (ex.: insumos diferentes do padrão do estilo) — aparece na Ficha Técnica em PDF no lugar da descrição padrão. QR do rótulo: separe por linha em branco, nesta ordem: Perfil Sensorial, Harmonização, Características Técnicas."></textarea></div>
-        <div class="secao-obs"><label><i class="fas fa-wine-glass-alt"></i> Perfil Sensorial do lote (opcional)</label><textarea id="perfilSensorialLoteProducao" placeholder="Página do QR do rótulo. Deixe em branco para usar o texto padrão do estilo."></textarea></div>
-        <div class="secao-obs"><label><i class="fas fa-utensils"></i> Harmonização do lote (opcional)</label><textarea id="harmonizacaoLoteProducao" placeholder="Página do QR do rótulo. Deixe em branco para usar a harmonização padrão do estilo."></textarea></div>
-        <div class="secao-obs"><label><i class="fas fa-cogs"></i> Características Técnicas do lote (opcional)</label><textarea id="caracteristicasLoteProducao" placeholder="Página do QR do rótulo. Deixe em branco para usar o texto padrão do estilo."></textarea></div>
+        <div class="secao-obs"><label><i class="fas fa-wine-bottle"></i> Características e Perfil Sensorial (opcional)</label><textarea id="caracteristicasPersonalizadasProducao" placeholder="Deixe em branco para usar a descrição padrão do estilo. Preencha aqui para uma descrição específica deste lote (ex.: insumos diferentes do padrão do estilo) — aparece na Ficha Técnica em PDF no lugar da descrição padrão. QR do rótulo: separe os 3 textos por uma linha com --- , nesta ordem: Características e Perfil Sensorial, Origem e Curiosidades, Sugestões de Acompanhamento."></textarea></div>
+        <div class="secao-obs"><label><i class="fas fa-wine-glass-alt"></i> Características e Perfil Sensorial do lote (opcional)</label><textarea id="perfilSensorialLoteProducao" placeholder="Página do QR do rótulo, 1º card. Deixe em branco para usar o texto padrão do estilo."></textarea></div>
+        <div class="secao-obs"><label><i class="fas fa-landmark"></i> Origem e Curiosidades do lote (opcional)</label><textarea id="caracteristicasLoteProducao" placeholder="Página do QR do rótulo, 1º card. Deixe em branco para usar o texto padrão do estilo."></textarea></div>
+        <div class="secao-obs"><label><i class="fas fa-utensils"></i> Sugestões de Acompanhamento do lote (opcional)</label><textarea id="harmonizacaoLoteProducao" placeholder="Página do QR do rótulo, 2º card. Deixe em branco para usar o texto padrão do estilo. Itens da lista: uma linha por item, começando com '· ' (ex.: · Queijos: brie, camembert). Última linha: Serviço: 6–8°C, em copo tulipa."></textarea></div>
     </div>
 
     <div id="telaFichasArquivadas" class="tela">
