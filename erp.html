@@ -28,7 +28,7 @@
     // aparelhos (link, app, qualquer celular/tablet), assim que tiverem
     // internet — sem nenhuma ação do usuário.
     // ══════════════════════════════════════════════════════════════════
-    window.R8_BUILD = '2026-12-01-4';
+    window.R8_BUILD = '2026-12-15-4';
     // Endereço público do sistema (usado nos QR Codes de lote, barril, equipamento e câmara fria). Para trocar de domínio, altere só esta linha.
     window.R8_URL_PUBLICA = 'https://rota8cervejaria.com.br';
     // Data de hoje (AAAA-MM-DD) no horário LOCAL — toISOString() usa UTC e, depois das 21h no Brasil, devolvia amanhã.
@@ -2872,7 +2872,9 @@ window._r8TextosRotulo={
         acomp:"Combina com pratos delicados e com um toque picante:\n· Frutos do mar: mexilhões, camarão, peixes em molho cremoso\n· Carnes leves: frango, vitela, aves com ervas\n· Queijos: brie, camembert, queijos cremosos e de abadia\n· Massas e vegetais: risotos, aspargos, culinária levemente picante\n· Sobremesas: tortas de frutas, crème brûlée\n\nServiço: 7–9°C, em copo tulipa ou cálice."
     },
     'golden-strong':{
-        cps:"A Belgian Golden Strong Ale é um estilo de alta densidade, mas de corpo surpreendentemente leve, resultante de uma atenuação altíssima. Visualmente, varia do amarelo palha ao ouro médio, com clareza brilhante e uma coroa de espuma branca, rochosa e discreta que deixa a clássica “renda belga” no copo. Apesar da potência alcoólica (9,4% ABV), o álcool é percebido de forma macia e condimentada, nunca quente ou solvente.\n\nO aroma é complexo, onde os ésteres frutados — especialmente de frutas de caroço como pera e maçã — lideram, acompanhados por um caráter condimentado e levemente de noz-moscada e do álcool. Um toque floral e perfumado de lúpulo (Styrian Goldings) completa o perfil, enquanto a base de malte permanece quase neutra, com leve doçura de grãos. Na boca, a combinação de amargor baixo e alta carbonatação é um final seco que cria uma sensação de crispidez que realça os sabores frutados e condimentados, com um retrogosto amargo discreto.",
+        abv:"9.4",
+        cor:"Dourada a Cobreada",
+        cps:"A Belgian Golden Strong Ale é um estilo de alta densidade, mas de corpo surpreendentemente leve, resultante de uma atenuação altíssima. Visualmente, varia da cor dourada ao cobre médio, com clareza brilhante e uma coroa de espuma branca, rochosa e discreta que deixa a clássica “renda belga” no copo. Apesar da potência alcoólica (9,4% ABV), o álcool é percebido de forma macia e condimentada, nunca quente ou solvente.\n\nO aroma é complexo, onde os ésteres frutados — especialmente de frutas de caroço como pera e maçã — lideram, acompanhados por um caráter condimentado e levemente de noz-moscada e do álcool. Um toque floral e perfumado de lúpulo (Styrian Goldings) completa o perfil, enquanto a base de malte permanece quase neutra, com leve doçura de grãos. Na boca, a combinação de amargor baixo e alta carbonatação é um final seco que cria uma sensação de crispidez que realça os sabores frutados e condimentados, com um retrogosto amargo discreto.",
         origem:"A Duvel é a cerveja que define o estilo Belgian Golden Strong Ale. Produzida pela Duvel Moortgat (Bélgica), representa cerca de 85% da produção da empresa.\n\nCriada por Albert Moortgat após a Primeira Guerra Mundial, inspirada nas Ales inglesas. Ele viajou à Escócia para obter uma cepa especial de levedura — usada até hoje. Lançada como “Victory Ale”, foi rebatizada de Duvel em 1923, após a exclamação de um sapateiro local durante uma degustação.\n\nA Belgian Golden Strong Ale da Rota 8 Cervejaria é produzida com insumos criteriosamente selecionados e de alta qualidade, combinando maltes claros, Candy Sugar e levedura belga. Cada etapa do processo é conduzida com rigoroso controle técnico, desde a mosturação até a fermentação, buscando alcançar elevada graduação alcoólica, corpo leve, final seco e um perfil aromático elegante, com notas frutadas e condimentadas. No envase, o processo de Priming (refermentação na garrafa) garante a alta carbonatação, a espuma cremosa e persistente e a efervescência vibrante que caracterizam esse clássico estilo belga.",
         acomp:"Combina com pratos que não sobrecarreguem seu final seco e alta carbonatação:\n· Frutos do mar: lagosta, camarão, vieiras, mexilhões\n· Carnes leves: vitela, frango com ervas, presunto cru\n· Queijos: Brie, Camembert, Gouda, Gruyère\n· Massas e vegetais: pesto, molho branco, aspargos\n· Sobremesas cítricas: torta de limão, crème brûlée\n\nServiço: 6–8°C, em copo tulipa."
     },
@@ -10341,6 +10343,7 @@ function _salvarFichaTecnicaERPInterno() {
         anotacoes: document.getElementById('anotacoesProducao')?.value || '',
         caracteristicasPersonalizadas: document.getElementById('caracteristicasPersonalizadasProducao')?.value || '',
         caracteristicasLote: document.getElementById('caracteristicasLoteProducao')?.value || '',
+        abv_real: document.getElementById('abvMedidoProducao')?.value || '',
         perfilSensorialLote: document.getElementById('perfilSensorialLoteProducao')?.value || '',
         harmonizacaoLote: document.getElementById('harmonizacaoLoteProducao')?.value || '',
         receitaPDF:  window._receitaPDFBase64 || (editandoFichaIdx !== null && dadosERP.fichasTecnicas[editandoFichaIdx]?.receitaPDF) || '',
@@ -10827,7 +10830,7 @@ function _limparFormFicha() {
     if (anotEl) anotEl.value = '';
     var caractEl = document.getElementById('caracteristicasPersonalizadasProducao');
     if (caractEl) caractEl.value = '';
-    ['caracteristicasLoteProducao','perfilSensorialLoteProducao','harmonizacaoLoteProducao'].forEach(function(id) {
+    ['caracteristicasLoteProducao','perfilSensorialLoteProducao','harmonizacaoLoteProducao','abvMedidoProducao'].forEach(function(id) {
         var el = document.getElementById(id);
         if (el) el.value = '';
     });
@@ -11102,6 +11105,7 @@ window.editarFichaERP=function(idx){
     set('anotacoesProducao',f.anotacoes);
     set('caracteristicasPersonalizadasProducao',f.caracteristicasPersonalizadas);
     set('caracteristicasLoteProducao',f.caracteristicasLote);
+    set('abvMedidoProducao',f.abv_real);
     set('perfilSensorialLoteProducao',f.perfilSensorialLote);
     set('harmonizacaoLoteProducao',f.harmonizacaoLote);
     set('producaoStatusLote',f.statusLote||'planejamento');
@@ -17724,7 +17728,9 @@ window._r8HtmlCervejaPub = function(f) {
     var estiloTxt = f.estilo || '';
     var mostraEstilo = estiloTxt && estiloTxt.toLowerCase() !== nome.toLowerCase();
 
-    var abvReal = String(f.abv_real || f.abv || '').trim();
+    var txEstilo = (typeof window._r8TextosDoEstilo === 'function' ? window._r8TextosDoEstilo(info) : null) || {};
+    // ABV mostrado: medido do lote > ABV do texto de apresentação do estilo > calculado da ficha
+    var abvReal = String(f.abv_real || txEstilo.abv || f.abv || '').trim();
     var ibuReal = String(f.ibu_real || f.ibu || '').trim();
     var abvTxt = abvReal ? (/^[0-9.,]+$/.test(abvReal) ? abvReal + '%' : abvReal) : (info && info.abv ? info.abv : '');
     var abvLabel = abvReal ? 'ABV' : 'ABV do estilo';
@@ -17743,7 +17749,8 @@ window._r8HtmlCervejaPub = function(f) {
     var meta = '';
     if (abvTxt) meta += '<div class="pub-meta-item"><span class="pub-meta-label">' + abvLabel + '</span><span class="pub-meta-value">' + esc(abvTxt) + '</span></div>';
     if (ibuTxt) meta += '<div class="pub-meta-item"><span class="pub-meta-label">' + ibuLabel + '</span><span class="pub-meta-value">' + esc(ibuTxt) + '</span></div>';
-    if (info && info.cor && !textoProprio && !fSens) meta += '<div class="pub-meta-item"><span class="pub-meta-label">Cor</span><span class="pub-meta-value" style="font-size:14px">' + esc(info.cor) + '</span></div>';
+    var corEstilo = txEstilo.cor || (info && info.cor) || '';
+    if (corEstilo && !textoProprio && !fSens) meta += '<div class="pub-meta-item"><span class="pub-meta-label">Cor</span><span class="pub-meta-value" style="font-size:14px">' + esc(corEstilo) + '</span></div>';
 
     // Linhas compactas (rótulo à esquerda, valor à direita): cabem em qualquer largura de celular
     var linhasProd = [
@@ -20349,6 +20356,7 @@ if(document.readyState === 'loading'){
 
         <div class="secao-obs"><label><i class="fas fa-pen"></i> Anotações Técnicas</label><textarea id="anotacoesProducao" placeholder="-"></textarea></div>
         <div class="secao-obs"><label><i class="fas fa-wine-bottle"></i> Características e Perfil Sensorial (opcional)</label><textarea id="caracteristicasPersonalizadasProducao" placeholder="Deixe em branco para usar a descrição padrão do estilo. Preencha aqui para uma descrição específica deste lote (ex.: insumos diferentes do padrão do estilo) — aparece na Ficha Técnica em PDF no lugar da descrição padrão. QR do rótulo: separe os 3 textos por uma linha com --- , nesta ordem: Características e Perfil Sensorial, Origem e Curiosidades, Sugestões de Acompanhamento."></textarea></div>
+        <div class="secao-obs"><label><i class="fas fa-percent"></i> ABV medido do lote, % (opcional)</label><input type="number" step="0.1" id="abvMedidoProducao" placeholder="Ex.: 9.4 — aparece na página do QR do rótulo no lugar do ABV calculado por OG/FG. Deixe em branco para usar o calculado." style="width:100%"></div>
         <div class="secao-obs"><label><i class="fas fa-wine-glass-alt"></i> Características e Perfil Sensorial do lote (opcional)</label><textarea id="perfilSensorialLoteProducao" placeholder="Página do QR do rótulo, 1º card. Deixe em branco para usar o texto padrão do estilo."></textarea></div>
         <div class="secao-obs"><label><i class="fas fa-landmark"></i> Origem e Curiosidades do lote (opcional)</label><textarea id="caracteristicasLoteProducao" placeholder="Página do QR do rótulo, 1º card. Deixe em branco para usar o texto padrão do estilo."></textarea></div>
         <div class="secao-obs"><label><i class="fas fa-utensils"></i> Sugestões de Acompanhamento do lote (opcional)</label><textarea id="harmonizacaoLoteProducao" placeholder="Página do QR do rótulo, 2º card. Deixe em branco para usar o texto padrão do estilo. Itens da lista: uma linha por item, começando com '· ' (ex.: · Queijos: brie, camembert). Última linha: Serviço: 6–8°C, em copo tulipa."></textarea></div>
