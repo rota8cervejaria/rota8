@@ -28,7 +28,7 @@
     // aparelhos (link, app, qualquer celular/tablet), assim que tiverem
     // internet — sem nenhuma ação do usuário.
     // ══════════════════════════════════════════════════════════════════
-    window.R8_BUILD = '2026-12-17-3';
+    window.R8_BUILD = '2026-12-17-4';
     // Endereço público do sistema (usado nos QR Codes de lote, barril, equipamento e câmara fria). Para trocar de domínio, altere só esta linha.
     window.R8_URL_PUBLICA = 'https://rota8cervejaria.com.br';
     // Data de hoje (AAAA-MM-DD) no horário LOCAL — toISOString() usa UTC e, depois das 21h no Brasil, devolvia amanhã.
@@ -2874,8 +2874,7 @@ window._r8TextosRotulo={
     'golden-strong':{
         abv:"9.4",
         cor:"Dourada a Cobreada",
-        video:"cerveja%20forte%20dourada%20belga.mp4",
-        poster:"cerveja%20forte%20dourada%20belga.jpg",
+        videoBases:["cerveja%20forte%20dourada%20belga","belgian-golden-strong-ale","videos/belgian-golden-strong-ale","v%C3%ADdeos/belgian-golden-strong-ale","videos/cerveja%20forte%20dourada%20belga","v%C3%ADdeos/cerveja%20forte%20dourada%20belga"],
         cps:"A Belgian Golden Strong Ale é um estilo de alta densidade, mas de corpo surpreendentemente leve, resultante de uma atenuação altíssima. Visualmente, varia da cor dourada ao cobre médio, com clareza brilhante e uma coroa de espuma branca, rochosa e discreta que deixa a clássica “renda belga” no copo. Apesar da potência alcoólica (9,4% ABV), o álcool é percebido de forma macia e condimentada, nunca quente ou solvente.\n\nO aroma é complexo, onde os ésteres frutados — especialmente de frutas de caroço como pera e maçã — lideram, acompanhados por um caráter condimentado e levemente de noz-moscada e do álcool. Um toque floral e perfumado de lúpulo (Styrian Goldings) completa o perfil, enquanto a base de malte permanece quase neutra, com leve doçura de grãos. Na boca, a combinação de amargor baixo e alta carbonatação é um final seco que cria uma sensação de crispidez que realça os sabores frutados e condimentados, com um retrogosto amargo discreto.",
         origem:"A Duvel é a cerveja que define o estilo Belgian Golden Strong Ale. Produzida pela Duvel Moortgat (Bélgica), representa cerca de 85% da produção da empresa.\n\nCriada por Albert Moortgat após a Primeira Guerra Mundial, inspirada nas Ales inglesas. Ele viajou à Escócia para obter uma cepa especial de levedura — usada até hoje. Lançada como “Victory Ale”, foi rebatizada de Duvel em 1923, após a exclamação de um sapateiro local durante uma degustação.\n\nA Belgian Golden Strong Ale da Rota 8 Cervejaria é produzida com insumos criteriosamente selecionados e de alta qualidade, combinando maltes claros, Candy Sugar e levedura belga. Cada etapa do processo é conduzida com rigoroso controle técnico, desde a mosturação até a fermentação, buscando alcançar elevada graduação alcoólica, corpo leve, final seco e um perfil aromático elegante, com notas frutadas e condimentadas. No envase, o processo de Priming (refermentação na garrafa) garante a alta carbonatação, a espuma cremosa e persistente e a efervescência vibrante que caracterizam esse clássico estilo belga.",
         acomp:"Combina com pratos que não sobrecarreguem seu final seco e alta carbonatação:\n· Frutos do mar: lagosta, camarão, vieiras, mexilhões\n· Carnes leves: vitela, frango com ervas, presunto cru\n· Queijos: Brie, Camembert, Gouda, Gruyère\n· Massas e vegetais: pesto, molho branco, aspargos\n· Sobremesas cítricas: torta de limão, crème brûlée\n\nServiço: 6–8°C, em copo tulipa."
@@ -14357,7 +14356,8 @@ window.previewCervejaRotulo = function(lote) {
         document.body.appendChild(ov);
     }
     ov.innerHTML = '<button onclick="document.getElementById(\'r8OverlayCervejaPrev\').style.display=\'none\'" style="position:fixed;top:10px;right:10px;z-index:100001;padding:10px 16px;background:#2c1810;color:#f0c674;border:none;border-radius:10px;font-weight:700;font-size:13px;cursor:pointer"><i class="fas fa-times"></i> Fechar prévia</button>'
-        + '<div class="pub-screen">' + window._r8HtmlCervejaPub(f) + _pubFooter() + '</div>';
+        + '<div style="position:fixed;top:14px;left:12px;z-index:100001;font-size:11px;color:#f0c674;opacity:.85">Build ' + (window.R8_BUILD || '') + '</div>'
+        + '<div class="pub-screen">' + window._r8HtmlCervejaPub(f, true) + _pubFooter() + '</div>';
     ov.style.display = 'block';
     ov.scrollTop = 0;
 };
@@ -17715,6 +17715,29 @@ window._r8TextoHtml = function(t) {
     fecha();
     return out;
 };
+// Vídeo do rótulo: testa os endereços da lista (data-bases) até a capa carregar.
+window._r8VideoOk = function(img) {
+    var bases = img.getAttribute('data-bases').split('|'), b = bases[+img.getAttribute('data-i')];
+    var card = img.closest('[data-r8vid]'); if (!card) return;
+    var v = card.querySelector('video'), av = card.querySelector('.r8vid-aviso');
+    v.setAttribute('poster', b + '.jpg');
+    v.addEventListener('error', function() {
+        if (img.getAttribute('data-previa')) { av.style.display = 'block'; av.textContent = 'A capa foi encontrada, mas o vídeo não: ' + b + '.mp4 (confira o nome do arquivo de vídeo no GitHub).'; v.style.display = 'none'; }
+        else card.style.display = 'none';
+    });
+    v.src = b + '.mp4';
+    card.style.display = '';
+};
+window._r8VideoProx = function(img) {
+    var bases = img.getAttribute('data-bases').split('|'), i = +img.getAttribute('data-i') + 1;
+    if (i < bases.length) { img.setAttribute('data-i', i); img.src = bases[i] + '.jpg'; return; }
+    if (img.getAttribute('data-previa')) {
+        var card = img.closest('[data-r8vid]'); if (!card) return;
+        var av = card.querySelector('.r8vid-aviso'), v = card.querySelector('video');
+        card.style.display = ''; v.style.display = 'none'; av.style.display = 'block';
+        av.textContent = 'Vídeo não encontrado (este aviso aparece só na prévia do ERP). Endereços testados: ' + bases.map(function(x) { return x + '.jpg'; }).join(' | ');
+    }
+};
 window._r8TextosDoEstilo = function(info) {
     if (!info || !window.estilosData || !window._r8TextosRotulo) return null;
     for (var k in window.estilosData) {
@@ -17723,7 +17746,7 @@ window._r8TextosDoEstilo = function(info) {
     return null;
 };
 // Monta o miolo da página (hero + corpo). Usado na página pública e na prévia do ERP.
-window._r8HtmlCervejaPub = function(f) {
+window._r8HtmlCervejaPub = function(f, previa) {
     var esc = function(t) { return R8.esc(String(t == null ? '' : t)); };
     var info = (typeof window._buscarEstiloInfo === 'function') ? window._buscarEstiloInfo(f.estilo || '') : null;
     var nome = String(f.nome || '').trim() || f.estilo || '';
@@ -17792,13 +17815,14 @@ window._r8HtmlCervejaPub = function(f) {
     var txtAcomp = fHarm || (usaBlocos && blocos[2] ? blocos.slice(2).join('\n') : '') || padAcomp;
 
     var corpo = '';
-    if (txEstilo.video) {
-        var vSrc = R8.esc(String(txEstilo.video)), vPos = txEstilo.poster ? ' poster="' + R8.esc(String(txEstilo.poster)) + '"' : '';
-        corpo += secao('fa-play-circle', 'Vídeo',
-            (txEstilo.poster ? '<img src="' + R8.esc(String(txEstilo.poster)) + '" alt="" style="display:none" onerror="var c=this.closest(\'.pub-section\');if(c)c.style.display=\'none\'">' : '')
-            + '<video controls playsinline preload="none"' + vPos + ' style="display:block;width:100%;max-width:360px;margin:0 auto;border-radius:12px;background:#000">'
-            + '<source src="' + vSrc + '" type="video/mp4" onerror="var c=this.closest(\'.pub-section\');if(c)c.style.display=\'none\'">'
-            + 'Seu navegador não reproduz vídeo.</video>');
+    if (txEstilo.videoBases && txEstilo.videoBases.length) {
+        // Testa os endereços da lista até achar a capa; só então mostra o card (some se nada for achado)
+        var vb = txEstilo.videoBases;
+        corpo += '<div data-r8vid="1" style="display:none">' + secao('fa-play-circle', 'Vídeo',
+            '<img alt="" style="display:none" data-bases="' + R8.esc(vb.join('|')) + '" data-i="0" data-previa="' + (previa ? '1' : '') + '" src="' + R8.esc(vb[0]) + '.jpg" onload="_r8VideoOk(this)" onerror="_r8VideoProx(this)">'
+            + '<video controls playsinline preload="none" style="display:block;width:100%;max-width:360px;margin:0 auto;border-radius:12px;background:#000"></video>'
+            + '<div class="r8vid-aviso" style="display:none;font-size:13px;line-height:1.5;color:#7a4a00;background:#fff4d6;border:1px solid #f0d58a;border-radius:10px;padding:10px 12px;word-break:break-all"></div>')
+            + '</div>';
     }
     var card1 = '';
     if (txtCps) card1 += window._r8TextoHtml(txtCps);
