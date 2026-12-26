@@ -28,7 +28,7 @@
     // aparelhos (link, app, qualquer celular/tablet), assim que tiverem
     // internet — sem nenhuma ação do usuário.
     // ══════════════════════════════════════════════════════════════════
-    window.R8_BUILD = '2026-12-23-11';
+    window.R8_BUILD = '2026-12-26-1';
     // Endereço público do sistema (usado nos QR Codes de lote, barril, equipamento e câmara fria). Para trocar de domínio, altere só esta linha.
     window.R8_URL_PUBLICA = 'https://rota8cervejaria.com.br';
     // Data de hoje (AAAA-MM-DD) no horário LOCAL — toISOString() usa UTC e, depois das 21h no Brasil, devolvia amanhã.
@@ -4662,10 +4662,17 @@ function _r8ChaveDia(d) {
     d = d || new Date();
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
-function _r8BackupDiarioSeNecessario(_db, payload) {
+function _r8BackupDiarioSeNecessario(_db, payload, forcar) {
     try {
         var chave = _r8ChaveDia();
-        if (localStorage.getItem('r8_backup_dia') === chave) return;
+        if (!forcar && localStorage.getItem('r8_backup_dia') === chave) {
+            // Backup de hoje já feito (talvez por versão/aparelho anterior):
+            // registra no painel de saúde em vez de sair em silêncio —
+            // antes o painel ficava "SEM REGISTRO" mesmo com backup feito.
+            if (window._r8SaudeRegistrarBackup && window._r8SaudeLer && !window._r8SaudeLer().backups.diario)
+                window._r8SaudeRegistrarBackup('diario', new Date().setHours(12,0,0,0));
+            return;
+        }
         var copia = JSON.parse(JSON.stringify(payload));
         _db.ref('erp/rota8cervejaria/backups/' + chave).set({ geradoEm: Date.now(), dados: copia })
             .then(function() {
@@ -4677,6 +4684,30 @@ function _r8BackupDiarioSeNecessario(_db, payload) {
             mensagemUsuario: 'O backup diário na nuvem não foi gravado. Seus dados principais foram salvos; verifique as permissões do Firebase ou faça um Backup JSON manual.' }); });
     } catch(e) { R8.log.erro('backup:diario', e, { toast: true, tipoToast: 'aviso', umaVezPorDia: 'backup-diario',
         mensagemUsuario: 'O backup diário na nuvem não foi gravado. Seus dados principais foram salvos; verifique as permissões do Firebase ou faça um Backup JSON manual.' }); }
+}
+// Correção 2026-12-26 (backup "SEM REGISTRO"): o backup diário só era
+// tentado após um salvamento confirmado e o registro do painel é local —
+// aparelho que só consultava (ou novo) mostrava SEM REGISTRO mesmo com
+// backups no Firebase. Ao abrir, confere o nó backups, registra o mais
+// recente no painel e grava o backup de hoje se ainda não existir.
+function _r8ConferirBackupAoAbrir() {
+    try {
+        var _db = window.db;
+        if (!_db || typeof _db.ref !== 'function') return;
+        _r8AutoBackupRotativo(JSON.parse(JSON.stringify(dadosERP)));
+        _db.ref('erp/rota8cervejaria/backups').orderByKey().limitToLast(1).once('value')
+            .then(function(snap) {
+                var val = snap.val() || {};
+                var chaves = Object.keys(val).sort();
+                var ultima = chaves[chaves.length - 1];
+                if (ultima && val[ultima] && val[ultima].geradoEm && window._r8SaudeRegistrarBackup)
+                    window._r8SaudeRegistrarBackup('diario', val[ultima].geradoEm);
+                if (ultima !== _r8ChaveDia())
+                    _r8BackupDiarioSeNecessario(_db, JSON.parse(JSON.stringify(dadosERP)), true);
+                if (window._r8RenderPainelSaude) window._r8RenderPainelSaude();
+            })
+            .catch(function(e) { R8.log.erro('backup:conferir-ao-abrir', e); });
+    } catch(e) { R8.log.erro('backup:conferir-ao-abrir', e); }
 }
 function _r8LimparBackupsAntigos(_db, manter) {
     _db.ref('erp/rota8cervejaria/backups').once('value').then(function(snap) {
@@ -4748,8 +4779,12 @@ function salvarDadosFirebase() {
         });
         aplicados.forEach(function(k){ payload[k] = dadosLimpos[k]; });
         // Auditoria é log de todos os aparelhos: união, nunca sobrescrita.
-        if (modulosAlterados.indexOf('auditoria') !== -1 || (conflitos && conflitos.length))
-            payload.auditoria = window._r8SyncMesclarAuditoria(baseServidor && baseServidor.auditoria, dadosLimpos.auditoria);
+        // Correção 2026-12-26: mesclar SEMPRE. Antes a condição exigia
+        // 'auditoria' em modulosAlterados, mas _r8ModulosAlterados exclui
+        // auditoria por desenho — a mescla nunca rodava e as entradas novas
+        // deste aparelho eram descartadas ao adotar o payload do servidor
+        // (por isso a Auditoria parava em novembro).
+        payload.auditoria = window._r8SyncMesclarAuditoria(baseServidor && baseServidor.auditoria, dadosLimpos.auditoria);
         if (conflitos && conflitos.length)
             _r8SyncRegistrarNoPayload(payload, 'Conflito em ' + nomesConflito.join(', ') +
                 ' — usuário escolheu ' + (manterMinha ? 'manter a edição deste aparelho' : 'usar a versão do servidor'));
@@ -4870,6 +4905,15 @@ function registrarAuditoria(modulo, acao, detalhe) {
     });
     // Manter máximo 500 registros
     if (dadosERP.auditoria.length > 500) dadosERP.auditoria = dadosERP.auditoria.slice(0, 500);
+    // Correção 2026-12-26: persistir o registro. Muitos chamadores salvam
+    // ANTES de registrar (salvarDadosLocal(); registrarAuditoria(...)) e o
+    // registro ficava só em memória, perdido no próximo carregamento.
+    // Cache local imediato + gravação agrupada (debounce) no Firebase.
+    try { localStorage.setItem('rota8_dados', JSON.stringify(dadosERP)); } catch(e) { if (window.R8 && R8.log) R8.log.umaVezSessao('auditoria:cache-local', e); }
+    if (typeof salvarDadosFirebase === 'function') {
+        clearTimeout(window._r8AuditoriaSalvarTimer);
+        window._r8AuditoriaSalvarTimer = setTimeout(function(){ salvarDadosFirebase(); }, 800);
+    }
 }
 
 // ── AUDITORIA: identificação de quem está operando o sistema ──────
@@ -5179,6 +5223,7 @@ function carregarDadosFirebase() {
         // sistema, mas nunca era chamada em nenhum lugar — por isso a
         // sincronização dependia de ação manual até agora.
         if (typeof _ativarSincronizacaoTempoReal === 'function') _ativarSincronizacaoTempoReal();
+        if (!offline && typeof _r8ConferirBackupAoAbrir === 'function') _r8ConferirBackupAoAbrir();
         if (offline) mostrarSync('sync-error', '⚠ Sem conexão — mostrando último dado salvo neste aparelho', 6000);
     }
 
@@ -14164,7 +14209,7 @@ function aplicarFiltrosVendasTAP(){
         var saldoCor = !temSaldo ? '#94a3b8' : saldoLote === 0 ? '#dc2626' : saldoLote < 10 ? '#d97706' : '#059669';
         var detalhes = [
             v.tipoEmbalagem ? (R8.esc(v.tipoEmbalagem) + ((v.embalagemCodigoUnidade||v.embalagemCodigo)?' ['+R8.esc(v.embalagemCodigoUnidade||v.embalagemCodigo)+']':'')) : null,
-            v.precoPorLitro ? ('R$ ' + parseFloat(v.precoPorLitro).toFixed(2) + '/L') : null,
+            v.precoPorLitro ? (R8.formatarMoeda(parseFloat(v.precoPorLitro)) + '/L') : null,
             v.valorTotal ? ('Total R$ ' + parseFloat(v.valorTotal).toFixed(2)) : null,
             v.pagamento ? R8.esc(v.pagamento) : null
         ].filter(Boolean).join(' · ');
@@ -14226,10 +14271,10 @@ window.exportarCSVVendasTAP=function(){var esc=function(v){var t=(v===undefined|
 // CUSTOS
 function atualizarCustosInsumos(){
     let total=dadosERP.insumos.reduce(function(acc,i){return acc+(i.valorTotal||0);},0);
-    let el=document.getElementById('custoTotalEstoque');if(el)el.textContent='R$ '+total.toFixed(2);
+    let el=document.getElementById('custoTotalEstoque');if(el)el.textContent=R8.formatarMoeda(total);
     let tipos={};dadosERP.insumos.forEach(function(i){tipos[i.tipo]=(tipos[i.tipo]||0)+(i.valorTotal||0);});
     let c=document.getElementById('custosPorTipo');
-    if(c)c.innerHTML='<table class="tabela-custos"><tr><th>Tipo</th><th>Valor Total</th></tr>'+Object.entries(tipos).map(function(e){return'<tr><td>'+e[0]+'</td><td>R$ '+e[1].toFixed(2)+'</td></tr>';}).join('')+'</table>';
+    if(c)c.innerHTML='<table class="tabela-custos"><tr><th>Tipo</th><th>Valor Total</th></tr>'+Object.entries(tipos).map(function(e){return'<tr><td>'+e[0]+'</td><td>'+R8.formatarMoeda(e[1])+'</td></tr>';}).join('')+'</table>';
 }
 // CUSTOS — abas, custo por lote, DRE
 window.mostrarAbaCustosERP = function(aba) {
@@ -14277,7 +14322,7 @@ function _renderCustosKpis() {
         return _calcularCustoLote(f.lote).totalCusto > 0;
     }).length;
     kpiEl.innerHTML = [
-        {label:'Valor em Estoque',   valor:'R$ '+totalEstoque.toFixed(2),   cor:'#c49a2b', ico:'fa-boxes'},
+        {label:'Valor em Estoque',   valor:R8.formatarMoeda(totalEstoque),   cor:'#c49a2b', ico:'fa-boxes'},
         {label:'Lotes com Custo',    valor:fichasComCusto,                  cor:'#3b82f6', ico:'fa-beer'},
         {label:'Volume PDV (L)',     valor:totalVendasPDV.toFixed(1)+'L',   cor:'#10b981', ico:'fa-store'},
         {label:'Volume TAP (L)',     valor:totalVendasTAP.toFixed(1)+'L',   cor:'#8b5cf6', ico:'fa-beer'}
@@ -14513,10 +14558,10 @@ window.renderCustoPorLote = function() {
     var h = '<div class="custo-lote-card">'
         + '<div class="custo-lote-titulo">🍺 Lote <strong>'+R8.esc(lote)+'</strong> — '+R8.esc(ficha.estilo)+'</div>'
         + '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:14px">'
-        + _kpiMini('Custo de Insumos', 'R$ '+c.totalCusto.toFixed(2), '#ef4444')
-        + _kpiMini('Rateio de Utilidades', 'R$ '+c.rateioUtilidades.toFixed(2), '#0ea5e9')
-        + _kpiMini('Custo Total (c/ rateio)', 'R$ '+c.custoTotal.toFixed(2), '#92400e')
-        + _kpiMini('Custo Total/Litro (c/ rateio)', 'R$ '+custoPorLitro.toFixed(2), '#c49a2b')
+        + _kpiMini('Custo de Insumos', R8.formatarMoeda(c.totalCusto), '#ef4444')
+        + _kpiMini('Rateio de Utilidades', R8.formatarMoeda(c.rateioUtilidades), '#0ea5e9')
+        + _kpiMini('Custo Total (c/ rateio)', R8.formatarMoeda(c.custoTotal), '#92400e')
+        + _kpiMini('Custo Total/Litro (c/ rateio)', R8.formatarMoeda(custoPorLitro), '#c49a2b')
         + _kpiMini('Vol. Envasado',  volEnvasado.toFixed(1)+'L',    '#3b82f6')
         + _kpiMini('Litros Vendidos',litrosVendidos.toFixed(1)+'L', '#10b981')
         + _kpiMini('Vol. Câmara',   (prod ? (prod.camaraFria||0) : 0).toFixed(1)+'L', '#8b5cf6')
@@ -14539,12 +14584,12 @@ window.renderCustoPorLote = function() {
                + '<td style="padding:5px 6px;font-weight:600">'+R8.esc(it.descricao)+'</td>'
                + '<td style="padding:5px 6px;color:#888">'+R8.esc(it.tipo)+'</td>'
                + '<td style="padding:5px 6px;text-align:center">'+it.quantidade.toFixed(2)+' '+it.unidade+'</td>'
-               + '<td style="padding:5px 6px;text-align:right">R$ '+it.valorUnit.toFixed(2)+'</td>'
-               + '<td style="padding:5px 6px;text-align:right;font-weight:700;color:#c49a2b">R$ '+it.custo.toFixed(2)+' <span style="font-size:10px;color:#888">('+pct+'%)</span></td>'
+               + '<td style="padding:5px 6px;text-align:right">'+R8.formatarMoeda(it.valorUnit)+'</td>'
+               + '<td style="padding:5px 6px;text-align:right;font-weight:700;color:#c49a2b">'+R8.formatarMoeda(it.custo)+' <span style="font-size:10px;color:#888">('+pct+'%)</span></td>'
                + '</tr>';
         });
         h += '<tr style="background:#f9f5ee"><td colspan="4" style="padding:6px;font-weight:800;color:#2c1810">Total de insumos (sem rateio)</td>'
-           + '<td style="padding:6px;font-weight:800;text-align:right;color:#2c1810">R$ '+c.totalCusto.toFixed(2)+'</td></tr>';
+           + '<td style="padding:6px;font-weight:800;text-align:right;color:#2c1810">'+R8.formatarMoeda(c.totalCusto)+'</td></tr>';
         h += '</tbody></table></div>';
     } else {
         h += '<p style="color:#999;font-size:13px;text-align:center;padding:12px 0">Nenhuma movimentação de baixa encontrada para este lote.<br><small>A baixa é registrada automaticamente ao salvar uma ficha técnica.</small></p>';
@@ -14641,14 +14686,14 @@ window.renderDRE = function() {
         {label:'Volume Total',          val: volTotal.toFixed(1)+' L',   tipo:'total'},
         {label:'Lotes movimentados',    val: lotesVendidos.size,          tipo:'neutro'},
         {label:'— — —',                 val: '',                          tipo:'separador'},
-        {label:'Receita PDV',           val: 'R$ '+receitaPDV.toFixed(2), tipo: receitaPDV>0?'positivo':'neutro'},
-        {label:'Receita TAP',           val: 'R$ '+receitaTAP.toFixed(2), tipo: receitaTAP>0?'positivo':'neutro'},
-        {label:'Vendas manuais (Financeiro)', val: 'R$ '+receitaManual.toFixed(2), tipo: receitaManual>0?'positivo':'neutro'},
-        {label:'Receita Total (=)',      val: 'R$ '+receitaTotal.toFixed(2), tipo:'total'},
-        {label:'Custo de Insumos (-)',   val: 'R$ '+custoMovPeriodo.toFixed(2), tipo:'negativo'},
-        {label:'Margem Bruta (=)',       val: 'R$ '+margemBruta.toFixed(2)+(percMargem?' ('+percMargem+'%)':''), tipo: margemBruta>=0?'positivo':'negativo'},
-        {label:'Perdas por descarte (-)', val: 'R$ '+perdasDescarte.toFixed(2), tipo:'negativo'},
-        {label:'Resultado após perdas (=)', val: 'R$ '+(margemBruta-perdasDescarte).toFixed(2), tipo: (margemBruta-perdasDescarte)>=0?'positivo':'negativo'}
+        {label:'Receita PDV',           val: R8.formatarMoeda(receitaPDV), tipo: receitaPDV>0?'positivo':'neutro'},
+        {label:'Receita TAP',           val: R8.formatarMoeda(receitaTAP), tipo: receitaTAP>0?'positivo':'neutro'},
+        {label:'Vendas manuais (Financeiro)', val: R8.formatarMoeda(receitaManual), tipo: receitaManual>0?'positivo':'neutro'},
+        {label:'Receita Total (=)',      val: R8.formatarMoeda(receitaTotal), tipo:'total'},
+        {label:'Custo de Insumos (-)',   val: R8.formatarMoeda(custoMovPeriodo), tipo:'negativo'},
+        {label:'Margem Bruta (=)',       val: R8.formatarMoeda(margemBruta)+(percMargem?' ('+percMargem+'%)':''), tipo: margemBruta>=0?'positivo':'negativo'},
+        {label:'Perdas por descarte (-)', val: R8.formatarMoeda(perdasDescarte), tipo:'negativo'},
+        {label:'Resultado após perdas (=)', val: R8.formatarMoeda((margemBruta-perdasDescarte)), tipo: (margemBruta-perdasDescarte)>=0?'positivo':'negativo'}
     ];
 
     linhas.forEach(function(l){
@@ -14680,11 +14725,11 @@ window.gerarPDFCustosLote = function() {
     const doc = new jsPDF();
     r8pdfCabecalho(doc, 'Custo de Produção', 'Lote: '+lote+' — '+ficha.estilo);
     doc.setFontSize(9); doc.setTextColor(100);
-    doc.text('Custo de insumos: R$ '+c.totalCusto.toFixed(2)+'   |   Rateio de utilidades: R$ '+c.rateioUtilidades.toFixed(2), 14, 52);
-    doc.text('Custo total (com rateio): R$ '+c.custoTotal.toFixed(2)+'   |   Custo total/litro (com rateio): R$ '+custoPorLitro.toFixed(2)+'   |   Volume: '+volEnvasado.toFixed(1)+'L', 14, 57);
+    doc.text('Custo de insumos: '+R8.formatarMoeda(c.totalCusto)+'   |   Rateio de utilidades: '+R8.formatarMoeda(c.rateioUtilidades), 14, 52);
+    doc.text('Custo total (com rateio): '+R8.formatarMoeda(c.custoTotal)+'   |   Custo total/litro (com rateio): '+R8.formatarMoeda(custoPorLitro)+'   |   Volume: '+volEnvasado.toFixed(1)+'L', 14, 57);
     if (c.itens.length) {
-        var rows = c.itens.map(function(it){ return [it.descricao, it.tipo, it.quantidade.toFixed(2)+' '+it.unidade, 'R$ '+it.valorUnit.toFixed(2), 'R$ '+it.custo.toFixed(2)]; });
-        r8pdfAutoTable(doc,{head:[['Insumo','Tipo','Qtd','R$/un','Custo']], body:rows, startY:63, foot:[['','','','Total de insumos (sem rateio)','R$ '+c.totalCusto.toFixed(2)]], footStyles:{fillColor:[44,24,16],textColor:[196,154,43],fontStyle:'bold'}});
+        var rows = c.itens.map(function(it){ return [it.descricao, it.tipo, it.quantidade.toFixed(2)+' '+it.unidade, R8.formatarMoeda(it.valorUnit), R8.formatarMoeda(it.custo)]; });
+        r8pdfAutoTable(doc,{head:[['Insumo','Tipo','Qtd','R$/un','Custo']], body:rows, startY:63, foot:[['','','','Total de insumos (sem rateio)',R8.formatarMoeda(c.totalCusto)]], footStyles:{fillColor:[44,24,16],textColor:[196,154,43],fontStyle:'bold'}});
     }
     r8pdfRodape(doc);
     doc.save('custo_lote_'+lote+'_'+obterData().replace(/\//g,'-')+'.pdf');
@@ -19308,7 +19353,7 @@ window.gerarPDFAnalise = function() {
     doc.setFontSize(11); doc.setTextColor(44,24,16);
     doc.text('Lote: ' + reg.lote, 14, y); y+=7;
     doc.text('Data: ' + formatarData(reg.data) + '   Provador: ' + (reg.provador||'—'), 14, y); y+=10;
-    var campos = [['Aroma',reg.aroma],['Sabor',reg.sabor],['Retroalaimento',reg.retro],['Amargor',reg.amargor],['Corpo',reg.corpo],['Geral',reg.geral]];
+    var campos = [['Aroma',reg.aroma],['Sabor',reg.sabor],['Retroalimentação',reg.retro],['Amargor',reg.amargor],['Corpo',reg.corpo],['Geral',reg.geral]];
     campos.forEach(function(c){ doc.text(c[0]+': '+c[1]+' / 10', 14, y); y+=7; });
     doc.setFontSize(13); doc.setTextColor(196,154,43);
     doc.text('TOTAL: ' + reg.total.toFixed(1) + ' / 60', 14, y); y+=10;
@@ -19562,7 +19607,7 @@ window.renderAuditoria = function() {
     if (!el) return;
     var filtroMod = document.getElementById('auditoriaFiltroModulo')?.value || '';
     var busca     = (document.getElementById('auditoriaBusca')?.value || '').toLowerCase();
-    var lista = (dadosERP.auditoria||[]).filter(function(a){
+    var lista = (dadosERP.auditoria||[]).slice().sort(function(x,y){ return String(y.ts||'').localeCompare(String(x.ts||'')); }).filter(function(a){
         if (filtroMod && a.modulo !== filtroMod) return false;
         if (busca && !(a.usuario+a.detalhe+a.acao).toLowerCase().includes(busca)) return false;
         return true;
@@ -20458,7 +20503,7 @@ if(document.readyState === 'loading'){
             <div class="card-sub" onclick="irParaTelaERP('telaEquipamentos')"><i class="fas fa-tools"></i><span>Equipamentos</span></div>
             <div class="card-sub" onclick="irParaTelaERP('telaInsumos')"><i class="fas fa-seedling"></i><span>Insumos</span></div>
             <div class="card-sub" onclick="irParaTelaERP('telaSais')"><i class="fas fa-flask"></i><span>Sais</span></div>
-            <div class="card-sub" onclick="irParaTelaERP('telaLimpeza')"><i class="fas fa-pump-soap" style="color:#06b6d4"></i><span>Higienizantes/Sanitizantes</span></div>
+            <div class="card-sub" onclick="irParaTelaERP('telaLimpeza')"><i class="fas fa-pump-soap" style="color:#06b6d4"></i><span style="font-size:12px;line-height:1.25">Higienizantes / Sanitizantes</span></div>
             <div class="card-sub" onclick="irParaTelaERP('telaBarris')"><i style="color:#92400e"><svg viewBox="0 0 24 24" style="width:1em;height:1em;vertical-align:-0.125em" aria-hidden="true"><path fill="currentColor" d="M1.5 8Q5.5 5.4 9.5 8V20Q5.5 22.6 1.5 20Z"/><path d="M1.6 11.2Q5.5 8.8 9.4 11.2M1.6 17Q5.5 19.6 9.4 17" stroke="#f9f7f4" stroke-width=".9" fill="none"/><rect x="11.6" y="2.2" width="2.4" height="4.4" rx=".6" fill="currentColor"/><rect x="10.6" y="6.4" width="4.4" height="15.2" rx="1.2" fill="currentColor"/><rect x="16.4" y="7.4" width="6.2" height="1.8" rx=".6" fill="currentColor"/><rect x="16.6" y="9" width="5.8" height="12.6" rx=".8" fill="currentColor"/><path d="M16.6 13.2h5.8M16.6 17.6h5.8" stroke="#f9f7f4" stroke-width=".8"/></svg></i><span>Embalagens p/ Envase</span></div>
 
             <div class="card-sub" onclick="irParaTelaERP('telaClientes')"><i class="fas fa-address-book" style="color:#c49a2b"></i><span>Clientes</span></div>        </div>
@@ -20469,7 +20514,7 @@ if(document.readyState === 'loading'){
         <div class="grid-sub">
             <div class="card-sub" onclick="irParaTelaERP('telaEstoqueInsumos')"><i class="fas fa-boxes"></i><span>Estoque de Insumos</span><small>Cadastro de Insumos</small><span class="card-menu-badge" id="badgeEstoque"></span></div>
             <div class="card-sub" onclick="irParaTelaERP('telaEstoqueProdutoAcabado')"><i><svg viewBox="0 0 24 24" style="width:1em;height:1em;vertical-align:-0.125em" aria-hidden="true"><path fill="currentColor" d="M7 2.5h10c1.6 0 2.6 1.4 2.6 3.4v12.2c0 2-1 3.4-2.6 3.4H7c-1.6 0-2.6-1.4-2.6-3.4V5.9C4.4 3.9 5.4 2.5 7 2.5z"/><path d="M4.6 8.2h14.8M4.6 15.8h14.8" stroke="#f9f7f4" stroke-width="1.3" fill="none"/><path d="M4.6 5.2h14.8M4.6 18.8h14.8" stroke="#f9f7f4" stroke-width="0.7" fill="none" opacity=".6"/></svg></i><span>Produto Acabado</span><small>Dados do Envase</small></div>
-            <div class="card-sub" onclick="irParaTelaERP('telaEstoqueLimpeza')"><i class="fas fa-pump-soap" style="color:#06b6d4"></i><span style="white-space:nowrap;font-size:11.5px">Higienizantes/Sanitizantes</span><small>Estoque de produtos</small></div>
+            <div class="card-sub" onclick="irParaTelaERP('telaEstoqueLimpeza')"><i class="fas fa-pump-soap" style="color:#06b6d4"></i><span style="font-size:12px;line-height:1.25">Higienizantes / Sanitizantes</span><small>Estoque de produtos</small></div>
             <div class="card-sub" onclick="irParaTelaERP('telaBaixaEstoque')" style="border-color:#fca5a5"><i class="fas fa-trash-alt" style="color:#991b1b"></i><span>Baixa/Descartes</span><small>Vencidos, danificados</small></div>
             <div class="card-sub" onclick="irParaTelaERP('telaControleTanques')"><i style="color:#5b6b7c"><svg viewBox="0 0 24 24" style="width:1em;height:1em;vertical-align:-0.125em" aria-hidden="true"><rect x="11" y=".8" width="2" height="2.4" rx=".6" fill="currentColor"/><path fill="currentColor" d="M6.5 6.2C6.5 3.8 9 2.6 12 2.6s5.5 1.2 5.5 3.6z"/><rect x="5" y="6.2" width="14" height="10.4" fill="currentColor"/><path fill="currentColor" d="M5 16.6l4.4 4.6h5.2l4.4-4.6z"/><path d="M5 9.6h14M5 13.2h14" stroke="#f9f7f4" stroke-width=".9"/><path d="M7.2 21.2v2.4M16.8 21.2v2.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M19 11.6h2.4" stroke="currentColor" stroke-width="1.2"/></svg></i><span>Controle Tanques</span><span class="card-menu-badge" id="badgeTanques"></span></div>
             <div class="card-sub" onclick="irParaTelaERP('telaControleEmbalagens')"><i class="fas fa-dolly" style="color:#92400e"></i><span>Controle Embalagens</span><span class="card-menu-badge" id="badgeEmbalagens"></span></div>
@@ -21755,7 +21800,7 @@ if(document.readyState === 'loading'){
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px">
             <div><label style="font-size:11px;font-weight:700;color:#6b5b4e;display:block;margin-bottom:4px">👃 Aroma</label><input type="range" min="0" max="10" step="0.5" id="analiseAroma" value="7" oninput="document.getElementById('analiseAromaVal').textContent=this.value" style="width:100%"><span id="analiseAromaVal" style="font-size:12px;font-weight:700;color:#c49a2b">7</span></div>
             <div><label style="font-size:11px;font-weight:700;color:#6b5b4e;display:block;margin-bottom:4px">👅 Sabor</label><input type="range" min="0" max="10" step="0.5" id="analiseSabor" value="7" oninput="document.getElementById('analiseSaborVal').textContent=this.value" style="width:100%"><span id="analiseSaborVal" style="font-size:12px;font-weight:700;color:#c49a2b">7</span></div>
-            <div><label style="font-size:11px;font-weight:700;color:#6b5b4e;display:block;margin-bottom:4px">😮 Retroalaimento</label><input type="range" min="0" max="10" step="0.5" id="analiseRetro" value="7" oninput="document.getElementById('analiseRetroVal').textContent=this.value" style="width:100%"><span id="analiseRetroVal" style="font-size:12px;font-weight:700;color:#c49a2b">7</span></div>
+            <div><label style="font-size:11px;font-weight:700;color:#6b5b4e;display:block;margin-bottom:4px">😮 Retroalimentação</label><input type="range" min="0" max="10" step="0.5" id="analiseRetro" value="7" oninput="document.getElementById('analiseRetroVal').textContent=this.value" style="width:100%"><span id="analiseRetroVal" style="font-size:12px;font-weight:700;color:#c49a2b">7</span></div>
             <div><label style="font-size:11px;font-weight:700;color:#6b5b4e;display:block;margin-bottom:4px">💧 Amargor</label><input type="range" min="0" max="10" step="0.5" id="analiseAmargor" value="7" oninput="document.getElementById('analiseAmargorVal').textContent=this.value" style="width:100%"><span id="analiseAmargorVal" style="font-size:12px;font-weight:700;color:#c49a2b">7</span></div>
             <div><label style="font-size:11px;font-weight:700;color:#6b5b4e;display:block;margin-bottom:4px">🫧 Corpo</label><input type="range" min="0" max="10" step="0.5" id="analiseCorpo" value="7" oninput="document.getElementById('analiseCorpoVal').textContent=this.value" style="width:100%"><span id="analiseCorpoVal" style="font-size:12px;font-weight:700;color:#c49a2b">7</span></div>
             <div><label style="font-size:11px;font-weight:700;color:#6b5b4e;display:block;margin-bottom:4px">⭐ Geral</label><input type="range" min="0" max="10" step="0.5" id="analiseGeral" value="7" oninput="document.getElementById('analiseGeralVal').textContent=this.value" style="width:100%"><span id="analiseGeralVal" style="font-size:12px;font-weight:700;color:#c49a2b">7</span></div>
@@ -25288,7 +25333,37 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
         return (Array.isArray(c) ? c : Object.values(c)).filter(Boolean);
     }
     function endereco(p) {
-        return [p.rua, p.numero].filter(Boolean).join(', ') + ' - ' + (p.bairro || '') + ' - ' + (p.cidade || '') + (p.cep ? ' - CEP ' + p.cep : '');
+        var cidade = String(p.cidade || '').trim();
+        var uf = String(p.uf || '').trim();
+        if (cidade && uf && cidade.toUpperCase().indexOf('/' + uf.toUpperCase()) === -1 && cidade.toUpperCase().indexOf('/ ' + uf.toUpperCase()) === -1) cidade += '/' + uf;
+        var partes = [
+            [p.rua, p.numero].filter(Boolean).join(', '),
+            p.bairro,
+            cidade,
+            p.cep ? 'CEP ' + p.cep : ''
+        ].map(function(x) { return String(x || '').trim(); }).filter(Boolean);
+        return partes.join(' - ');
+    }
+    function valorOuTraco(v) {
+        var texto = String(v == null ? '' : v).trim();
+        return texto || '—';
+    }
+    function tituloPlano(c) {
+        var codigo = String(c.planoCodigo || '').trim().toLowerCase();
+        if (codigo === 'semestral') return 'PLANO SEMESTRAL';
+        if (codigo === 'anual') return 'PLANO ANUAL';
+        var plano = String(c.plano || '').trim();
+        if (!plano) return 'PLANO —';
+        plano = plano.toUpperCase();
+        return plano.indexOf('PLANO') === 0 ? plano : 'PLANO ' + plano;
+    }
+    function linhasCliente(c) {
+        return '<div style="font-size:13px;color:#2c1810;line-height:1.55;word-break:break-word">'
+            + '<div><strong>Nome:</strong> ' + esc(valorOuTraco(c.nome)) + '</div>'
+            + '<div><strong>CPF:</strong> ' + esc(valorOuTraco(c.documento || c.cpf)) + '</div>'
+            + '<div><strong>Celular:</strong> ' + esc(valorOuTraco(c.celular)) + '</div>'
+            + '<div><strong>Endereço:</strong> ' + esc(valorOuTraco(endereco(c))) + '</div>'
+            + '</div>';
     }
     function salvarTudo() {
         if (typeof salvarDadosFirebase === 'function') salvarDadosFirebase();
@@ -25343,10 +25418,10 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
         h += '<div style="font-weight:800;font-size:13px;color:#2c1810;margin:18px 0 8px">Assinantes ativos (' + ativos.length + ')</div>';
         if (!ativos.length) h += '<p style="color:#7a6a5a;font-size:13px">Nenhum assinante ativo ainda.</p>';
         h += ativos.map(function(c) {
-            return '<div style="background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:12px;margin-bottom:8px">'
-                + '<div style="font-weight:700;color:#2c1810">' + esc(c.nome) + '</div>'
-                + '<div style="font-size:12px;color:#7a6a5a">' + esc(c.plano) + ' · ' + esc(endereco(c)) + '</div>'
-                + '<button data-r8-fn="_cliInativar" data-r8-arg="' + esc(c.id) + '" style="margin-top:8px;padding:6px 10px;background:#fff;color:#b91c1c;border:1px solid #fecaca;border-radius:8px;font-size:12px;cursor:pointer">Inativar</button>'
+            return '<div style="background:#fff;border:2px solid #c49a2b;border-radius:12px;padding:12px;margin-bottom:8px">'
+                + '<div style="font-weight:800;font-size:15px;letter-spacing:.4px;color:#2c1810;margin-bottom:8px">' + esc(tituloPlano(c)) + '</div>'
+                + linhasCliente(c)
+                + '<button data-r8-fn="_cliExcluir" data-r8-arg="' + esc(c.id) + '" style="margin-top:10px;padding:6px 10px;background:#fff;color:#b91c1c;border:1px solid #fecaca;border-radius:8px;font-size:12px;cursor:pointer">Excluir</button>'
                 + '</div>';
         }).join('');
         box.innerHTML = h;
@@ -25360,12 +25435,13 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
         if (!lista.length) h += '<p style="color:#7a6a5a;font-size:13px;text-align:center">Nenhum cliente ' + aba + ' cadastrado.</p>';
         h += lista.map(function(c) {
             var inativo = c.ativo === false;
-            return '<div style="background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:12px;margin-bottom:8px;' + (inativo ? 'opacity:.55' : '') + '">'
-                + '<div style="font-weight:700;color:#2c1810">' + esc(c.nome) + (inativo ? ' <small>(inativo)</small>' : '') + '</div>'
-                + '<div style="font-size:12px;color:#7a6a5a">' + esc(endereco(c)) + (c.celular ? ' · ' + esc(c.celular) : '') + (aba === 'TAP' && c.prazoBarrilDias ? ' · prazo barril: ' + esc(c.prazoBarrilDias) + ' dias' : '') + '</div>'
+            return '<div style="background:#fff;border:2px solid #c49a2b;border-radius:12px;padding:12px;margin-bottom:8px;' + (inativo ? 'opacity:.55' : '') + '">'
+                + '<div style="font-weight:800;font-size:15px;letter-spacing:.4px;color:#2c1810;margin-bottom:8px">CLIENTE ' + esc(aba) + (inativo ? ' <small>(inativo)</small>' : '') + '</div>'
+                + linhasCliente(c)
+                + (aba === 'TAP' && c.prazoBarrilDias ? '<div style="font-size:13px;color:#2c1810;line-height:1.55"><strong>Prazo do barril:</strong> ' + esc(c.prazoBarrilDias) + ' dias</div>' : '')
                 + '<div style="display:flex;gap:8px;margin-top:8px">'
                 +   '<button data-r8-fn="_cliEditar" data-r8-arg="' + esc(c.id) + '" style="padding:6px 12px;background:#2c1810;color:#f0c674;border:none;border-radius:8px;font-size:12px;cursor:pointer">Editar</button>'
-                +   (inativo ? '' : '<button data-r8-fn="_cliInativar" data-r8-arg="' + esc(c.id) + '" style="padding:6px 12px;background:#fff;color:#b91c1c;border:1px solid #fecaca;border-radius:8px;font-size:12px;cursor:pointer">Inativar</button>')
+                +   '<button data-r8-fn="_cliExcluir" data-r8-arg="' + esc(c.id) + '" style="padding:6px 12px;background:#fff;color:#b91c1c;border:1px solid #fecaca;border-radius:8px;font-size:12px;cursor:pointer">Excluir</button>'
                 + '</div></div>';
         }).join('');
         box.innerHTML = h;
@@ -25435,20 +25511,24 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
         window._renderClientes();
     };
 
-    window._cliInativar = function(id) {
-        if (!window._r8ExigirAdmin('Inativar clientes é restrito a Administradores.')) return;
+    window._cliExcluir = function(id) {
+        if (!window._r8ExigirAdmin('Excluir clientes é restrito a Administradores.')) return;
         var arr = todos();
         var c = arr.find(function(x) { return x.id === id; });
         if (!c) return;
         window.confirmarAcao({
-            titulo: 'Inativar cliente',
-            msg: 'Inativar ' + c.nome + '? O histórico de vendas é mantido.',
-            labelOk: 'Inativar',
+            titulo: 'Excluir cliente',
+            msg: 'Excluir ' + c.nome + '? O cadastro será apagado permanentemente e esta ação não pode ser desfeita. As vendas já registradas não são apagadas.',
+            labelOk: 'Excluir',
             onConfirm: function() {
-                c.ativo = false;
-                dadosERP.clientes = arr;
+                // todos() normaliza objeto misto (ex.: registro CLI_LANDING_
+                // gravado pela landing como filho) para lista; ao salvar a
+                // lista sem o cliente, o registro some do módulo e não
+                // ressuscita na sincronização.
+                dadosERP.clientes = arr.filter(function(x) { return x.id !== id; });
+                if (typeof registrarAuditoria === 'function') registrarAuditoria('Clientes', 'excluir', (c.tipo || '') + ' — ' + (c.nome || '') + ' (' + id + ')');
                 salvarTudo();
-                R8.toast.ok('Cliente inativado.');
+                R8.toast.ok('Cliente excluído.');
                 window._renderClientes();
             }
         });
