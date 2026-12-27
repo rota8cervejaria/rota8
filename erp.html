@@ -28,7 +28,7 @@
     // aparelhos (link, app, qualquer celular/tablet), assim que tiverem
     // internet — sem nenhuma ação do usuário.
     // ══════════════════════════════════════════════════════════════════
-    window.R8_BUILD = '2026-12-27-6';
+    window.R8_BUILD = '2026-12-27-7';
     // Endereço público do sistema (usado nos QR Codes de lote, barril, equipamento e câmara fria). Para trocar de domínio, altere só esta linha.
     window.R8_URL_PUBLICA = 'https://rota8cervejaria.com.br';
     // Data de hoje (AAAA-MM-DD) no horário LOCAL — toISOString() usa UTC e, depois das 21h no Brasil, devolvia amanhã.
@@ -845,6 +845,13 @@
         .r8-card details[open] > summary::before { content:'▾ '; }
         .r8-card-item { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 0; border-top:1px solid #f0ebe2; font-size:11px; flex-wrap:wrap; }
         .backup-buttons{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:20px}
+        /* Administrativo: menu em cards, grade de 3 colunas (só layout) */
+        .admin-menu-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:4px 0 14px}
+        .admin-menu-card{position:relative;background:#f9f7f4;border:1px solid #c49a2b;border-radius:16px;min-height:104px;padding:14px 4px 10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;cursor:pointer;font-family:Montserrat,sans-serif;box-shadow:0 2px 6px rgba(44,24,16,.08);transition:transform .2s ease,box-shadow .2s ease;box-sizing:border-box;width:100%}
+        .admin-menu-card:hover{transform:translateY(-3px);box-shadow:0 6px 16px rgba(0,0,0,.1)}
+        .admin-menu-card:active{transform:scale(.97)}
+        .admin-menu-card i{font-size:27px;line-height:1}
+        .admin-menu-card span{font-size:11px;font-weight:700;color:#2c1810;line-height:1.25;text-align:center;overflow-wrap:break-word;max-width:100%}
         .btn-backup{background:#4b5563;color:white;border:none;padding:8px 6px;border-radius:10px;cursor:pointer;font-size:11px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:4px;transition:all 0.2s;box-shadow:0 2px 4px rgba(0,0,0,0.2);width:100%;text-align:center}
         .btn-backup:hover{background:#1f2937}
         .filtro-checkbox{display:flex;align-items:center;gap:8px;margin-left:12px}
@@ -20626,22 +20633,15 @@ if(document.readyState === 'loading'){
                 <div id="painelAdminNome" style="font-weight:700;color:#2c1810;font-size:14px"></div>
                 <div id="painelAdminEmail" style="font-size:12px;color:#8a7a68"></div>
             </div>
-            <button class="btn-backup" style="width:100%;background:#475569" onclick="trocarSenhaUsuario()"><i class="fas fa-key"></i> Trocar Senha</button>
-            <button class="btn-backup" style="width:100%;background:#c49a2b;color:#1a0f08;font-weight:700;margin-top:8px;position:relative" onclick="irParaTelaERP('telaGerenciarUsuarios')">
-                <i class="fas fa-users-cog"></i> Gerenciar Usuários
-                <span id="badgeUsuariosPendentes" style="display:none;position:absolute;top:-6px;right:-6px;background:#dc2626;color:#fff;border-radius:50%;width:20px;height:20px;align-items:center;justify-content:center;font-size:11px;font-weight:700"></span>
-            </button>
         </div>
-        <div class="backup-buttons">
-            <button class="btn-backup" onclick="exportarBackupJSON()"><i class="fas fa-download"></i> Backup JSON</button>
-            <button class="btn-backup" onclick="importarBackupJSON()"><i class="fas fa-upload"></i> Restaurar</button>
-            <button class="btn-backup" style="background:#c49a2b;color:#1a0f08;font-weight:700" onclick="sincronizarFirebaseManual()"><i class="fas fa-cloud-upload-alt"></i> Sincronizar Firebase</button>
-        </div>
-        <div style="margin-top:8px">
-            <button class="btn-backup" style="background:#3b7a5a" onclick="restaurarAutoBackup()"><i class="fas fa-history"></i> Backups Automáticos</button>
-        </div>
-        <div style="margin-top:8px">
-            <button class="btn-backup" style="background:#64748b" onclick="_r8VerLogErros()"><i class="fas fa-bug"></i> Ver Log de Erros</button>
+        <div class="admin-menu-grid">
+            <button class="admin-menu-card" onclick="trocarSenhaUsuario()"><i class="fas fa-key" style="color:#475569"></i><span>Trocar Senha</span></button>
+            <button class="admin-menu-card" onclick="irParaTelaERP('telaGerenciarUsuarios')"><i class="fas fa-users-cog" style="color:#c49a2b"></i><span>Gerenciar Usuários</span><span id="badgeUsuariosPendentes" style="display:none;position:absolute;top:-6px;right:-6px;background:#dc2626;color:#fff;border-radius:50%;width:20px;height:20px;align-items:center;justify-content:center;font-size:11px;font-weight:700"></span></button>
+            <button class="admin-menu-card" onclick="exportarBackupJSON()"><i class="fas fa-download" style="color:#4b5563"></i><span>Backup JSON</span></button>
+            <button class="admin-menu-card" onclick="importarBackupJSON()"><i class="fas fa-upload" style="color:#4b5563"></i><span>Restaurar</span></button>
+            <button class="admin-menu-card" onclick="sincronizarFirebaseManual()"><i class="fas fa-cloud-upload-alt" style="color:#c49a2b"></i><span>Sincronizar Firebase</span></button>
+            <button class="admin-menu-card" onclick="restaurarAutoBackup()"><i class="fas fa-history" style="color:#3b7a5a"></i><span>Backups Automáticos</span></button>
+            <button class="admin-menu-card" onclick="_r8VerLogErros()"><i class="fas fa-bug" style="color:#64748b"></i><span>Ver Log de Erros</span></button>
         </div>
         <div class="grid-sub" style="grid-template-columns:1fr 1fr;margin-top:12px">
             <div class="card-sub" onclick="irParaTelaERP('telaAuditoria')"><i class="fas fa-history" style="color:#64748b"></i><span>Auditoria</span></div>
