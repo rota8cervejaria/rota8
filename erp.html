@@ -28,7 +28,7 @@
     // aparelhos (link, app, qualquer celular/tablet), assim que tiverem
     // internet — sem nenhuma ação do usuário.
     // ══════════════════════════════════════════════════════════════════
-    window.R8_BUILD = '2026-12-27-3';
+    window.R8_BUILD = '2026-12-27-5';
     // Endereço público do sistema (usado nos QR Codes de lote, barril, equipamento e câmara fria). Para trocar de domínio, altere só esta linha.
     window.R8_URL_PUBLICA = 'https://rota8cervejaria.com.br';
     // Data de hoje (AAAA-MM-DD) no horário LOCAL — toISOString() usa UTC e, depois das 21h no Brasil, devolvia amanhã.
@@ -4549,9 +4549,10 @@ function _r8ModulosAlterados(base, atual) {
     for (var i = 0; i < chaves.length; i++) {
         var k = chaves[i];
         if (k === '_syncTs' || k === '_syncVersoes') continue;
-        try {
-            if (JSON.stringify(base[k]) !== JSON.stringify(atual[k])) alterados.push(k);
-        } catch(e) { alterados.push(k); }
+        // Igualdade canônica (2026-12-27): módulo vazio [] neste aparelho
+        // e ausente no Firebase é o MESMO conteúdo — JSON.stringify puro
+        // marcava todo módulo vazio como "alterado" a cada salvamento.
+        if (!_r8SyncIgual(base[k], atual[k])) alterados.push(k);
     }
     return alterados;
 }
@@ -4574,7 +4575,42 @@ function _r8ModulosAlterados(base, atual) {
 window._r8SyncConflitoAberto = false;
 window._r8SyncGeracao = 0;
 function _r8SyncIgual(a, b) {
-    try { return JSON.stringify(a) === JSON.stringify(b); } catch(e) { return false; }
+    // Igualdade CANÔNICA (2026-12-27 — falso conflito ao abrir): o
+    // Firebase não guarda lista vazia nem campo vazio: módulo [] aqui
+    // volta AUSENTE de lá, lista pode voltar como objeto {0:{...}} e a
+    // ordem das chaves não é garantida. Comparar o JSON puro marcava
+    // todo módulo vazio (estilos, insumos, sais...) como divergente e
+    // abria "CONFLITO DE SINCRONIZAÇÃO" sem edição concorrente nenhuma.
+    // Normaliza os dois lados: vazio (ausente/null/[]/{}) é um valor só,
+    // objeto de chaves numéricas vira lista, chaves em ordem fixa e
+    // campo vazio dentro de registro equivale a campo ausente. Conteúdo
+    // de verdade continua diferente: [] × [item] NÃO é igual.
+    function _norm(v) {
+        if (v === undefined || v === null) return null;
+        if (Array.isArray(v)) {
+            var lista = v.map(_norm);
+            return lista.every(function(x){ return x === null; }) ? null : lista;
+        }
+        if (typeof v === 'object') {
+            var chaves = Object.keys(v);
+            if (chaves.length && chaves.every(function(k){ return /^\d+$/.test(k); })) {
+                var comoLista = [];
+                chaves.forEach(function(k){ comoLista[Number(k)] = _norm(v[k]); });
+                for (var i = 0; i < comoLista.length; i++)
+                    if (comoLista[i] === undefined) comoLista[i] = null;
+                return comoLista.every(function(x){ return x === null; }) ? null : comoLista;
+            }
+            var obj = {};
+            chaves.sort().forEach(function(k) {
+                var nv = _norm(v[k]);
+                if (nv !== null) obj[k] = nv;
+            });
+            return Object.keys(obj).length ? obj : null;
+        }
+        return v;
+    }
+    try { return JSON.stringify(_norm(a)) === JSON.stringify(_norm(b)); }
+    catch(e) { return false; }
 }
 window._r8SyncVersaoDe = function(dados, modulo) {
     var v = dados && dados._syncVersoes && dados._syncVersoes[modulo];
@@ -4585,7 +4621,11 @@ window._r8SyncAutor = function() {
 };
 // Conflito = módulo alterado aqui que também mudou no servidor desde a
 // leitura deste aparelho e cujo conteúdo local difere do servidor.
-window._r8SyncDetectarConflitos = function(snapshotLido, servidorAgora, modulosAlterados) {
+// (2026-12-27: a checagem do conteúdo local existia só neste comentário
+// — sem ela, módulo já igual ao servidor, ex.: vazio dos dois lados,
+// entrava como conflito. Agora local igual ao servidor, ou sem edição
+// local de verdade, nunca é conflito.)
+window._r8SyncDetectarConflitos = function(snapshotLido, servidorAgora, modulosAlterados, dadosLocais) {
     if (!servidorAgora || !modulosAlterados || !modulosAlterados.length) return [];
     var base = snapshotLido || {};
     var conflitos = [];
@@ -4593,6 +4633,10 @@ window._r8SyncDetectarConflitos = function(snapshotLido, servidorAgora, modulosA
         if (k === '_syncTs' || k === '_syncVersoes' || k === 'auditoria') return;
         var mudouNoServidor = !_r8SyncIgual(base[k], servidorAgora[k]);
         if (!mudouNoServidor) return;
+        if (dadosLocais) {
+            if (_r8SyncIgual(dadosLocais[k], servidorAgora[k])) return; // já igual: nada a decidir
+            if (_r8SyncIgual(dadosLocais[k], base[k])) return; // sem edição local: servidor vence em silêncio
+        }
         conflitos.push({
             modulo: k,
             versaoLida: window._r8SyncVersaoDe(base, k),
@@ -4764,7 +4808,22 @@ function _r8LimparBackupsAntigos(_db, manter) {
     }).catch(function(e) { R8.log.erro('backup:limpeza', e); });
 }
 
+// Fila de sincronização (2026-12-27): uma gravação por vez. Antes, cada
+// salvamento que terminava com outro já iniciado disparava mais um — e a
+// regravação da Auditoria (50 ms) + o timer de 800 ms garantiam essa
+// sobreposição, gerando loop infinito de gravações e o indicador preso em
+// "Sincronizando...". Agora salvamento durante outro só marca "repetir uma
+// vez ao concluir", capturando o estado mais novo.
+window._r8SyncEmAndamento = false;
+window._r8SyncRepetir = false;
 function salvarDadosFirebase() {
+    function _concluirSync() {
+        window._r8SyncEmAndamento = false;
+        if (window._r8SyncRepetir) {
+            window._r8SyncRepetir = false;
+            salvarDadosFirebase();
+        }
+    }
     // 1. Sempre salvar no localStorage
     try {
         localStorage.setItem('rota8_dados', JSON.stringify(dadosERP));
@@ -4773,8 +4832,13 @@ function salvarDadosFirebase() {
     // Etapa 5: marca pendente já no início — se o app fechar no meio da
     // gravação, a próxima carga confere em vez de descartar a edição.
     _r8SyncMarcarPendente(null);
+    // Geração sobe em TODA chamada (inclusive na sobreposta): assim a
+    // gravação em curso sabe que houve edição durante e não adota o
+    // payload por cima dela; a repetição única grava o estado mais novo.
     var _geracaoSync = ++window._r8SyncGeracao;
     mostrarSync('sync-saving', '⟳ Sincronizando...');
+    if (window._r8SyncEmAndamento) { window._r8SyncRepetir = true; return; }
+    window._r8SyncEmAndamento = true;
     // 2. Salvar no Firebase diretamente
     var _db = window.db;
     if(!_db || typeof _db.ref !== 'function') {
@@ -4789,6 +4853,7 @@ function salvarDadosFirebase() {
     if(!_db || typeof _db.ref !== 'function') {
         mostrarSync('sync-error', '⚠ Firebase indisponível — edição pendente neste aparelho, será enviada ao reconectar');
         if (window._r8SaudeRegistrarSyncErro) window._r8SaudeRegistrarSyncErro('Firebase indisponível — edição pendente neste aparelho');
+        window._r8SyncEmAndamento = false; window._r8SyncRepetir = false;
         return;
     }
 
@@ -4804,6 +4869,7 @@ function salvarDadosFirebase() {
         R8.log.erro('salvarDadosFirebase:limpeza-sincrona', e);
         if (window._r8SaudeRegistrarSyncErro) window._r8SaudeRegistrarSyncErro(e.message || e);
         try { localStorage.setItem('rota8_sync_pendente', 'true'); } catch(e2){ R8.log.umaVezSessao('sync:marcar-pendente', e2); }
+        window._r8SyncEmAndamento = false; window._r8SyncRepetir = false;
         return;
     }
 
@@ -4860,16 +4926,17 @@ function salvarDadosFirebase() {
                     // Adota o resultado mesclado — inclusive módulos que outro
                     // aparelho tenha salvado nesse meio-tempo.
                     dadosERP = payload;
-                    if (_audExtra) setTimeout(function(){ salvarDadosFirebase(); }, 50);
+                    if (_audExtra) window._r8SyncRepetir = true; // regrava 1x ao concluir, sem loop
                     try { localStorage.setItem('rota8_dados', JSON.stringify(dadosERP)); } catch(e){ R8.log.umaVezSessao('cache:gravar-local', e); }
                     mostrarSync('sync-ok', '✓ Sincronizado');
                     _r8SyncLimparPendente();
-                } else {
-                    // Editou de novo durante a gravação: não adota por cima da
-                    // edição mais nova; regrava a partir do snapshot novo.
-                    salvarDadosFirebase();
                 }
+                // Editou durante a gravação: o salvamento sobreposto já
+                // marcou _r8SyncRepetir; _concluirSync regrava 1 vez com
+                // o estado mais novo (antes cada conclusão disparava outra
+                // gravação — loop sem fim e indicador preso).
                 _r8AutoBackupRotativo(payload);
+                _concluirSync();
             })
             .catch(function(err) {
                 var msg = (err && err.message) ? err.message : String(err);
@@ -4885,6 +4952,7 @@ function salvarDadosFirebase() {
                 if (window._r8SaudeRegistrarSyncErro) window._r8SaudeRegistrarSyncErro(msg);
                 _r8SyncMarcarPendente(modulosAlterados);
                 _reenviarQuandoReconectar(_db);
+                _concluirSync();
             });
     }
 
@@ -4897,17 +4965,20 @@ function salvarDadosFirebase() {
             if (window._r8SaudeRegistrarSyncErro) window._r8SaudeRegistrarSyncErro('Sem leitura do servidor — edição pendente neste aparelho');
             mostrarSync('sync-error', '⚠ Sem leitura do servidor — edição pendente neste aparelho, será enviada ao reconectar', 6000);
             _reenviarQuandoReconectar(_db);
+            _concluirSync();
             return;
         }
-        var conflitos = window._r8SyncDetectarConflitos(window._r8UltimoSnapshotServidor, baseServidor, modulosAlterados);
+        var conflitos = window._r8SyncDetectarConflitos(window._r8UltimoSnapshotServidor, baseServidor, modulosAlterados, dadosLimpos);
         if (!conflitos.length) { _gravarPayload(_montarPayload(baseServidor, true, null)); return; }
         var autorServidor = null;
         conflitos.forEach(function(c){ if (!autorServidor && c.autorServidor) autorServidor = c.autorServidor; });
+        window._r8SyncEmAndamento = false; // aguardando escolha do usuário
         window._r8SyncPedirEscolha({
             modulos: conflitos.map(function(c){ return c.modulo; }),
             autorServidor: autorServidor,
-            aoManterMinha: function(){ _gravarPayload(_montarPayload(baseServidor, true, conflitos)); },
+            aoManterMinha: function(){ window._r8SyncEmAndamento = true; _gravarPayload(_montarPayload(baseServidor, true, conflitos)); },
             aoUsarServidor: function(){
+                window._r8SyncEmAndamento = true;
                 _gravarPayload(_montarPayload(baseServidor, false, conflitos));
                 try { R8.toast.aviso('Versão do servidor mantida; sua edição no módulo em conflito foi descartada.'); } catch(e) {}
             }
@@ -4926,6 +4997,7 @@ function salvarDadosFirebase() {
         R8.log.erro('salvarDadosFirebase:sincrono', e);
         if (window._r8SaudeRegistrarSyncErro) window._r8SaudeRegistrarSyncErro(msgSync);
         try { localStorage.setItem('rota8_sync_pendente', 'true'); } catch(e2){R8.log.erro('salvarDadosFirebase:sync_pendente-sincrono', e2);}
+        window._r8SyncEmAndamento = false; window._r8SyncRepetir = false;
     }
 }
 
