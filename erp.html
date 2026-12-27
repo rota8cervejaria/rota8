@@ -28,7 +28,7 @@
     // aparelhos (link, app, qualquer celular/tablet), assim que tiverem
     // internet — sem nenhuma ação do usuário.
     // ══════════════════════════════════════════════════════════════════
-    window.R8_BUILD = '2026-12-26-1';
+    window.R8_BUILD = '2026-12-27-1';
     // Endereço público do sistema (usado nos QR Codes de lote, barril, equipamento e câmara fria). Para trocar de domínio, altere só esta linha.
     window.R8_URL_PUBLICA = 'https://rota8cervejaria.com.br';
     // Data de hoje (AAAA-MM-DD) no horário LOCAL — toISOString() usa UTC e, depois das 21h no Brasil, devolvia amanhã.
@@ -3804,6 +3804,26 @@ let editandoFichaIdx = null;
 let grafico1, grafico2;
 let usuarioAtual = null;
 let syncTimeout = null;
+// Correção de segurança 2026-12-27 (fail-closed): o Dashboard só abre com
+// sessão liberada nesta abertura — login aprovado, conta admin conhecida
+// ou senha antiga (modo equipe) correta. Sessão retomada do Firebase só
+// libera depois de confirmar aprovação/admin no listener de autenticação.
+// Sem isso, qualquer caminho que chamasse o carregamento abria o ERP sem
+// pedir usuário/senha (badge "Não identificado").
+window._r8SessaoLiberada = false;
+window._r8BloquearSemSessao = function() {
+    window._r8SessaoLiberada = false;
+    usuarioAtual = null;
+    var erp = document.getElementById('erpSystemContainer');
+    if (erp) { erp.style.display = 'none'; erp.innerHTML = ''; }
+    var load = document.getElementById('firebaseLoading');
+    if (load) load.style.display = 'none';
+    if (typeof window.mostrarLoginFirebase === 'function') window.mostrarLoginFirebase();
+    else {
+        var lf = document.getElementById('loginFirebaseContainer');
+        if (lf) lf.style.display = 'flex';
+    }
+};
 
 window.etapasMosturaProducao = [];
 window.adicoesLupuloProducao = [];
@@ -3941,6 +3961,7 @@ window.fazerLoginEmailSenha = function() {
                 // o registro no banco ainda é atualizado em segundo plano,
                 // só não é mais um requisito para liberar o acesso.
                 window._r8PapelUsuario = 'admin';
+                window._r8SessaoLiberada = true;
                 window._r8CaminhoLogin = 'novo-email-senha';
                 _r8GarantirUsuarioAdmin(uid, email);
                 usuarioAtual = cred.user;
@@ -3959,6 +3980,7 @@ window.fazerLoginEmailSenha = function() {
             var pMigracao = Promise.resolve();
             pMigracao.then(function() {
                 _r8VerificarAprovacaoUsuario(uid, function() {
+                    window._r8SessaoLiberada = true;
                     usuarioAtual = cred.user;
                     if (loadEl) loadEl.style.display = 'none';
                     if (btn) btn.disabled = false;
@@ -4112,6 +4134,7 @@ window.loginFirebase = function() {
         if (loadEl) loadEl.style.display = 'block';
         if (btn) btn.disabled = true;
         usuarioAtual = { uid: 'rota8cervejaria', email: 'rota8cervejaria' };
+        window._r8SessaoLiberada = true;
         window._r8CaminhoLogin = 'antigo-hash';
         // Conta antiga (senha única) é sempre tratada como Admin aprovado —
         // é a mesma conta que já tinha acesso total ao sistema antes das
@@ -4167,6 +4190,7 @@ window.loginFirebase = function() {
                 // Admin da mesma forma, e não só através da escrita
                 // assíncrona em usuarios/{uid} feita por _r8GarantirUsuarioAdmin.
                 window._r8PapelUsuario = 'admin';
+                window._r8SessaoLiberada = true;
                 window._r8CaminhoLogin = 'antigo-fallback';
                 _r8GarantirUsuarioAdmin(cred.user.uid, 'cervejariaportobelosc@gmail.com', usuarioAtual && usuarioAtual.displayName);
                 if (typeof window._r8PedirOperador === 'function') window._r8PedirOperador();
@@ -4211,6 +4235,7 @@ window.sairFirebase = function() {
         labelOk: 'Sair',
         onConfirm: function() {
             usuarioAtual = null;
+            window._r8SessaoLiberada = false;
             // Tenta deslogar do Firebase Auth se disponível; ignora erros (login pode ser local)
             try { if(window.auth && typeof window.auth.signOut === 'function') window.auth.signOut().catch(function(){}); } catch(e){}
             mostrarLandingPage();
@@ -5193,6 +5218,7 @@ function _r8AvisarSeDadosVazios(localMaisNovo) {
 // todos os acessos, assim que o aparelho tiver internet.
 // ══════════════════════════════════════════════════════════════════════════
 function carregarDadosFirebase() {
+    if (!window._r8SessaoLiberada) { window._r8BloquearSemSessao(); return; }
     var loadEl = R8.$('firebaseLoading');
     var msgEl  = R8.$('msgLoading');
     if (msgEl) msgEl.textContent = 'Carregando dados...';
@@ -6629,6 +6655,7 @@ function _r8IdSanitizacaoEstavel(s) {
 }
 
 function carregarERPSistema() {
+    if (!window._r8SessaoLiberada) { window._r8BloquearSemSessao(); return; }
     _normalizarInsumosLegados();
     _limparMovimentacoesForaDosLotes();
     _r8LimparDadosFantasmaSeed();
@@ -18762,12 +18789,14 @@ function _iniciarAuthListener() {
             var ehContaAdminConhecida = user.email && user.email.toLowerCase() === 'cervejariaportobelosc@gmail.com';
             if (ehContaAdminConhecida) {
                 window._r8PapelUsuario = 'admin';
+                window._r8SessaoLiberada = true;
                 window._r8CaminhoLogin = 'sessao-retomada-admin';
                 _r8GarantirUsuarioAdmin(user.uid, user.email, user.displayName);
                 carregarDadosFirebase();
                 return;
             }
             _r8VerificarAprovacaoUsuario(user.uid, function() {
+                window._r8SessaoLiberada = true;
                 window._r8CaminhoLogin = 'sessao-retomada-aprovado';
                 carregarDadosFirebase();
             }, function() {
@@ -18782,10 +18811,14 @@ function _iniciarAuthListener() {
             return;
         }
         usuarioAtual = null;
-        // Não redirecionar se login ou ERP já estiverem ativos (usuário pode estar digitando senha)
-        var _erpAt   = document.getElementById('erpSystemContainer')    && document.getElementById('erpSystemContainer').style.display    === 'block';
+        window._r8SessaoLiberada = false;
+        // Fail-closed (2026-12-27): sem usuário, ERP ativo NÃO se mantém —
+        // cai para QR público (se for o caso) ou tela de login. Só não
+        // mexe se a tela de login já estiver aberta (digitando senha).
         var _loginAt = document.getElementById('loginFirebaseContainer') && document.getElementById('loginFirebaseContainer').style.display === 'flex';
-        if(_erpAt || _loginAt) return;
+        if(_loginAt) return;
+        var _erpSemSessao = document.getElementById('erpSystemContainer');
+        if (_erpSemSessao) { _erpSemSessao.style.display = 'none'; _erpSemSessao.innerHTML = ''; }
         // Verificar se veio via QR Code
         if(window._qrBarrilParam) {
             abrirBarrilPublico(window._qrBarrilParam);
@@ -19867,6 +19900,7 @@ window.sairDoSistema = function() {
         labelOk: 'Sair',
         onConfirm: function() {
             usuarioAtual = null;
+            window._r8SessaoLiberada = false;
             try {
                 if (window.auth && typeof window.auth.signOut === 'function') {
                     window.auth.signOut().catch(function(){});
