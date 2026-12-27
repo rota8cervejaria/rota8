@@ -28,7 +28,7 @@
     // aparelhos (link, app, qualquer celular/tablet), assim que tiverem
     // internet — sem nenhuma ação do usuário.
     // ══════════════════════════════════════════════════════════════════
-    window.R8_BUILD = '2026-12-27-5';
+    window.R8_BUILD = '2026-12-27-6';
     // Endereço público do sistema (usado nos QR Codes de lote, barril, equipamento e câmara fria). Para trocar de domínio, altere só esta linha.
     window.R8_URL_PUBLICA = 'https://rota8cervejaria.com.br';
     // Data de hoje (AAAA-MM-DD) no horário LOCAL — toISOString() usa UTC e, depois das 21h no Brasil, devolvia amanhã.
@@ -4548,7 +4548,7 @@ function _r8ModulosAlterados(base, atual) {
     var alterados = [];
     for (var i = 0; i < chaves.length; i++) {
         var k = chaves[i];
-        if (k === '_syncTs' || k === '_syncVersoes') continue;
+        if (k === '_syncTs' || k === '_syncVersoes' || k === '_auditoriaLimpaEm') continue;
         // Igualdade canônica (2026-12-27): módulo vazio [] neste aparelho
         // e ausente no Firebase é o MESMO conteúdo — JSON.stringify puro
         // marcava todo módulo vazio como "alterado" a cada salvamento.
@@ -4630,7 +4630,7 @@ window._r8SyncDetectarConflitos = function(snapshotLido, servidorAgora, modulosA
     var base = snapshotLido || {};
     var conflitos = [];
     modulosAlterados.forEach(function(k) {
-        if (k === '_syncTs' || k === '_syncVersoes' || k === 'auditoria') return;
+        if (k === '_syncTs' || k === '_syncVersoes' || k === 'auditoria' || k === '_auditoriaLimpaEm') return;
         var mudouNoServidor = !_r8SyncIgual(base[k], servidorAgora[k]);
         if (!mudouNoServidor) return;
         if (dadosLocais) {
@@ -4654,18 +4654,27 @@ window._r8SyncModulosDivergentes = function(local, servidor) {
     Object.keys(local).forEach(function(k){ chaves[k] = 1; });
     Object.keys(servidor).forEach(function(k){ chaves[k] = 1; });
     return Object.keys(chaves).filter(function(k) {
-        if (k === '_syncTs' || k === '_syncVersoes' || k === 'auditoria') return false;
+        if (k === '_syncTs' || k === '_syncVersoes' || k === 'auditoria' || k === '_auditoriaLimpaEm') return false;
         return !_r8SyncIgual(local[k], servidor[k]);
     });
 };
+// Marcador da última limpeza da Auditoria (2026-12-27): a união sozinha
+// ressuscitaria os registros apagados a partir de qualquer aparelho/cache.
+// Entrada com ts até o marcador foi limpa e não volta; ação posterior
+// (ts maior) registra normalmente. Vale o marcador mais recente dos lados.
+window._r8AuditoriaLimpaEmDe = function(x, y) {
+    var a = (x && x._auditoriaLimpaEm) || '', b = (y && y._auditoriaLimpaEm) || '';
+    return a > b ? a : b;
+};
 // Auditoria: união dos registros dos dois lados, mais novo primeiro.
-window._r8SyncMesclarAuditoria = function(a, b) {
+window._r8SyncMesclarAuditoria = function(a, b, limpaEm) {
     var vistos = {}, uniao = [];
     // Firebase pode devolver a lista como objeto {0:{...},1:{...}}:
     // normalizar antes de mesclar (antes o objeto inteiro virava 1 item).
     var _norm = function(v){ return Array.isArray(v) ? v : (v && typeof v === 'object' ? Object.values(v) : []); };
     [].concat(_norm(a), _norm(b)).forEach(function(r) {
         if (!r || typeof r !== 'object') return;
+        if (limpaEm && String(r.ts || '') <= limpaEm) return; // apagado na limpeza
         var chave = [r.ts, r.usuario, r.modulo, r.acao, r.detalhe].join('|');
         if (vistos[chave]) return;
         vistos[chave] = 1; uniao.push(r);
@@ -4895,7 +4904,9 @@ function salvarDadosFirebase() {
         // auditoria por desenho — a mescla nunca rodava e as entradas novas
         // deste aparelho eram descartadas ao adotar o payload do servidor
         // (por isso a Auditoria parava em novembro).
-        payload.auditoria = window._r8SyncMesclarAuditoria(baseServidor && baseServidor.auditoria, dadosLimpos.auditoria);
+        var _limpaEm = window._r8AuditoriaLimpaEmDe(baseServidor, dadosLimpos);
+        if (_limpaEm) payload._auditoriaLimpaEm = _limpaEm;
+        payload.auditoria = window._r8SyncMesclarAuditoria(baseServidor && baseServidor.auditoria, dadosLimpos.auditoria, _limpaEm);
         if (conflitos && conflitos.length)
             _r8SyncRegistrarNoPayload(payload, 'Conflito em ' + nomesConflito.join(', ') +
                 ' — usuário escolheu ' + (manterMinha ? 'manter a edição deste aparelho' : 'usar a versão do servidor'));
@@ -4920,7 +4931,7 @@ function salvarDadosFirebase() {
                     // por isso que nada ficava registrado. Unir antes de
                     // adotar e regravar se sobrou entrada só local.
                     var _audLocal = dadosERP.auditoria;
-                    var _audUnida = window._r8SyncMesclarAuditoria(payload.auditoria, _audLocal);
+                    var _audUnida = window._r8SyncMesclarAuditoria(payload.auditoria, _audLocal, payload._auditoriaLimpaEm);
                     var _audExtra = _audUnida.length !== (Array.isArray(payload.auditoria) ? payload.auditoria.length : 0);
                     payload.auditoria = _audUnida;
                     // Adota o resultado mesclado — inclusive módulos que outro
@@ -5024,7 +5035,7 @@ function _reenviarQuandoReconectar(_db) {
 // Compatibilidade com código existente
 // ── AUDITORIA: registra ação no log ──────────────────────────────
 function registrarAuditoria(modulo, acao, detalhe) {
-    if (!Array.isArray(dadosERP.auditoria)) dadosERP.auditoria = window._r8SyncMesclarAuditoria(dadosERP.auditoria, []);
+    if (!Array.isArray(dadosERP.auditoria)) dadosERP.auditoria = window._r8SyncMesclarAuditoria(dadosERP.auditoria, [], dadosERP._auditoriaLimpaEm);
     dadosERP.auditoria.unshift({
         ts: new Date().toISOString(),
         usuario: window._r8Operador || ((window.usuarioAtual && usuarioAtual.email) ? usuarioAtual.email : 'offline'),
@@ -5070,6 +5081,31 @@ window._r8PedirOperador = function() {
 window._r8AtualizarBadgeOperador = function() {
     var el = document.getElementById('r8BadgeOperador');
     if (el) el.textContent = window._r8Operador || 'Não identificado';
+};
+
+// ── LIMPAR AUDITORIA (2026-12-27, autorizado por Joacir) ───────────
+// Apaga TODOS os registros do log, só Administrador, com confirmação.
+// O marcador _auditoriaLimpaEm faz a limpeza vencer a união da
+// sincronização (cache/outro aparelho não ressuscita o que foi apagado);
+// nenhum outro dado é tocado e ações seguintes registram normalmente.
+window._r8LimparAuditoria = function() {
+    if (!window._r8ExigirAdmin('Limpar a Auditoria é restrito a Administradores.')) return;
+    var total = window._r8SyncMesclarAuditoria(dadosERP.auditoria, [], dadosERP._auditoriaLimpaEm).length;
+    if (!total) { R8.toast.ok('O log de auditoria já está limpo.'); return; }
+    confirmarAcao({
+        titulo: 'Limpar Auditoria',
+        msg: 'Apagar TODOS os ' + total + ' registro(s) do log de auditoria? Isso não pode ser desfeito. Nenhum outro dado do sistema será alterado.',
+        labelOk: 'Limpar Auditoria',
+        onConfirm: function(){
+            clearTimeout(window._r8AuditoriaSalvarTimer);
+            dadosERP.auditoria = [];
+            dadosERP._auditoriaLimpaEm = new Date().toISOString();
+            try { localStorage.setItem('rota8_dados', JSON.stringify(dadosERP)); } catch(e) { R8.log.umaVezSessao('auditoria:limpar-cache', e); }
+            salvarDadosFirebase();
+            if (typeof renderAuditoria === 'function') renderAuditoria();
+            R8.toast.ok('Auditoria limpa — nenhum registro no log.');
+        }
+    });
 };
 
 // ── LIMPEZA MANUAL DE MOVIMENTAÇÕES ÓRFÃS ──────────────────────────
@@ -5263,7 +5299,8 @@ function _ativarSincronizacaoTempoReal() {
             // Auditoria: união SEMPRE (não só com pendentes) — o eco da
             // própria gravação anterior chegava sem a entrada recém-
             // registrada e a apagava da memória/cache (2026-12-27).
-            dadosERP.auditoria = window._r8SyncMesclarAuditoria(fbDados.auditoria, localAnterior.auditoria);
+            dadosERP._auditoriaLimpaEm = window._r8AuditoriaLimpaEmDe(fbDados, localAnterior) || undefined;
+            dadosERP.auditoria = window._r8SyncMesclarAuditoria(fbDados.auditoria, localAnterior.auditoria, dadosERP._auditoriaLimpaEm);
             window._r8UltimoSnapshotServidor = snapshotNovo;
             if (!pendentes.length && window._r8SaudeRegistrarSyncOk) window._r8SaudeRegistrarSyncOk();
             try { localStorage.setItem('rota8_dados', JSON.stringify(dadosERP)); } catch(e){ R8.log.umaVezSessao('cache:gravar-local', e); }
@@ -5379,7 +5416,8 @@ function carregarDadosFirebase() {
                     // Auditoria: união sempre, p/ entrada local ainda não
                     // gravada não sumir na carga (2026-12-27).
                     if (localFallback)
-                        dadosERP.auditoria = window._r8SyncMesclarAuditoria(fbDados.auditoria, localFallback.auditoria);
+                        dadosERP._auditoriaLimpaEm = window._r8AuditoriaLimpaEmDe(fbDados, localFallback) || undefined;
+                        dadosERP.auditoria = window._r8SyncMesclarAuditoria(fbDados.auditoria, localFallback.auditoria, dadosERP._auditoriaLimpaEm);
                     window._r8UltimoSnapshotServidor = JSON.parse(JSON.stringify(fbDados));
                     window._r8MeuUltimoSyncTs = fbDados._syncTs || Date.now();
                     try {
@@ -19758,7 +19796,7 @@ window.renderAuditoria = function() {
     if (!el) return;
     var filtroMod = document.getElementById('auditoriaFiltroModulo')?.value || '';
     var busca     = (document.getElementById('auditoriaBusca')?.value || '').toLowerCase();
-    var lista = window._r8SyncMesclarAuditoria(dadosERP.auditoria, []).slice().sort(function(x,y){ return String(y.ts||'').localeCompare(String(x.ts||'')); }).filter(function(a){
+    var lista = window._r8SyncMesclarAuditoria(dadosERP.auditoria, [], dadosERP._auditoriaLimpaEm).slice().sort(function(x,y){ return String(y.ts||'').localeCompare(String(x.ts||'')); }).filter(function(a){
         if (filtroMod && a.modulo !== filtroMod) return false;
         if (busca && !(a.usuario+a.detalhe+a.acao).toLowerCase().includes(busca)) return false;
         return true;
@@ -22419,7 +22457,7 @@ if(document.readyState === 'loading'){
                 <button class="btn-tela-voltar" onclick="irParaTelaERP('telaMenu')"><i class="fas fa-arrow-left"></i> Voltar</button>
                 <h2>Log de Auditoria</h2>
             </div>
-            <div class="hdr-linha2"><div class="hdr-acoes"><button onclick="window._r8LimparMovimentacoesOrfas()" title="Remover movimentações de estoque de lotes que não existem mais" style="padding:6px 12px;background:#ef4444;color:#fff;border:none;border-radius:8px;font-size:11px;cursor:pointer;margin-right:6px"><i class="fas fa-broom"></i></button><button onclick="renderAuditoria()" style="padding:6px 12px;background:#64748b;color:#fff;border:none;border-radius:8px;font-size:11px;cursor:pointer"><i class="fas fa-sync"></i></button></div>
+            <div class="hdr-linha2"><div class="hdr-acoes"><button onclick="window._r8LimparMovimentacoesOrfas()" title="Remover movimentações de estoque de lotes que não existem mais" style="padding:6px 12px;background:#ef4444;color:#fff;border:none;border-radius:8px;font-size:11px;cursor:pointer;margin-right:6px"><i class="fas fa-broom"></i></button><button onclick="window._r8LimparAuditoria()" title="Apagar todos os registros do log de auditoria" style="padding:6px 12px;background:#991b1b;color:#fff;border:none;border-radius:8px;font-size:11px;cursor:pointer;margin-right:6px"><i class="fas fa-trash"></i> Limpar Auditoria</button><button onclick="renderAuditoria()" style="padding:6px 12px;background:#64748b;color:#fff;border:none;border-radius:8px;font-size:11px;cursor:pointer"><i class="fas fa-sync"></i></button></div>
             </div>
         </div>
         <div class="linha-dupla" style="margin-bottom:12px">
