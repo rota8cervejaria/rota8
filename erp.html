@@ -28,7 +28,7 @@
     // aparelhos (link, app, qualquer celular/tablet), assim que tiverem
     // internet — sem nenhuma ação do usuário.
     // ══════════════════════════════════════════════════════════════════
-    window.R8_BUILD = '2026-12-27-2';
+    window.R8_BUILD = '2026-12-27-3';
     // Endereço público do sistema (usado nos QR Codes de lote, barril, equipamento e câmara fria). Para trocar de domínio, altere só esta linha.
     window.R8_URL_PUBLICA = 'https://rota8cervejaria.com.br';
     // Data de hoje (AAAA-MM-DD) no horário LOCAL — toISOString() usa UTC e, depois das 21h no Brasil, devolvia amanhã.
@@ -4617,7 +4617,10 @@ window._r8SyncModulosDivergentes = function(local, servidor) {
 // Auditoria: união dos registros dos dois lados, mais novo primeiro.
 window._r8SyncMesclarAuditoria = function(a, b) {
     var vistos = {}, uniao = [];
-    [].concat(a || [], b || []).forEach(function(r) {
+    // Firebase pode devolver a lista como objeto {0:{...},1:{...}}:
+    // normalizar antes de mesclar (antes o objeto inteiro virava 1 item).
+    var _norm = function(v){ return Array.isArray(v) ? v : (v && typeof v === 'object' ? Object.values(v) : []); };
+    [].concat(_norm(a), _norm(b)).forEach(function(r) {
         if (!r || typeof r !== 'object') return;
         var chave = [r.ts, r.usuario, r.modulo, r.acao, r.detalhe].join('|');
         if (vistos[chave]) return;
@@ -4843,9 +4846,21 @@ function salvarDadosFirebase() {
                 window._r8UltimoSnapshotServidor = JSON.parse(JSON.stringify(payload));
                 _r8BackupDiarioSeNecessario(_db, payload); // 1 backup por dia, no Firebase
                 if (_geracaoSync === window._r8SyncGeracao) {
+                    // Auditoria (2026-12-27): entradas registradas DURANTE
+                    // esta gravação (chamadores salvam e só depois chamam
+                    // registrarAuditoria) não estão no payload; adotar o
+                    // payload por cima as apagava da memória e do cache, e
+                    // a gravação agrupada seguinte já não as tinha — era
+                    // por isso que nada ficava registrado. Unir antes de
+                    // adotar e regravar se sobrou entrada só local.
+                    var _audLocal = dadosERP.auditoria;
+                    var _audUnida = window._r8SyncMesclarAuditoria(payload.auditoria, _audLocal);
+                    var _audExtra = _audUnida.length !== (Array.isArray(payload.auditoria) ? payload.auditoria.length : 0);
+                    payload.auditoria = _audUnida;
                     // Adota o resultado mesclado — inclusive módulos que outro
                     // aparelho tenha salvado nesse meio-tempo.
                     dadosERP = payload;
+                    if (_audExtra) setTimeout(function(){ salvarDadosFirebase(); }, 50);
                     try { localStorage.setItem('rota8_dados', JSON.stringify(dadosERP)); } catch(e){ R8.log.umaVezSessao('cache:gravar-local', e); }
                     mostrarSync('sync-ok', '✓ Sincronizado');
                     _r8SyncLimparPendente();
@@ -4937,7 +4952,7 @@ function _reenviarQuandoReconectar(_db) {
 // Compatibilidade com código existente
 // ── AUDITORIA: registra ação no log ──────────────────────────────
 function registrarAuditoria(modulo, acao, detalhe) {
-    if (!dadosERP.auditoria) dadosERP.auditoria = [];
+    if (!Array.isArray(dadosERP.auditoria)) dadosERP.auditoria = window._r8SyncMesclarAuditoria(dadosERP.auditoria, []);
     dadosERP.auditoria.unshift({
         ts: new Date().toISOString(),
         usuario: window._r8Operador || ((window.usuarioAtual && usuarioAtual.email) ? usuarioAtual.email : 'offline'),
@@ -5173,8 +5188,10 @@ function _ativarSincronizacaoTempoReal() {
                 if (snapshotAnterior && snapshotAnterior[k] !== undefined) snapshotNovo[k] = snapshotAnterior[k];
                 else delete snapshotNovo[k];
             });
-            if (pendentes.length)
-                dadosERP.auditoria = window._r8SyncMesclarAuditoria(fbDados.auditoria, localAnterior.auditoria);
+            // Auditoria: união SEMPRE (não só com pendentes) — o eco da
+            // própria gravação anterior chegava sem a entrada recém-
+            // registrada e a apagava da memória/cache (2026-12-27).
+            dadosERP.auditoria = window._r8SyncMesclarAuditoria(fbDados.auditoria, localAnterior.auditoria);
             window._r8UltimoSnapshotServidor = snapshotNovo;
             if (!pendentes.length && window._r8SaudeRegistrarSyncOk) window._r8SaudeRegistrarSyncOk();
             try { localStorage.setItem('rota8_dados', JSON.stringify(dadosERP)); } catch(e){ R8.log.umaVezSessao('cache:gravar-local', e); }
@@ -5287,7 +5304,9 @@ function carregarDadosFirebase() {
                     }
                     dadosERP = { ...dadosERP, ...fbDados };
                     divergentes.forEach(function(k){ dadosERP[k] = localFallback[k]; });
-                    if (divergentes.length)
+                    // Auditoria: união sempre, p/ entrada local ainda não
+                    // gravada não sumir na carga (2026-12-27).
+                    if (localFallback)
                         dadosERP.auditoria = window._r8SyncMesclarAuditoria(fbDados.auditoria, localFallback.auditoria);
                     window._r8UltimoSnapshotServidor = JSON.parse(JSON.stringify(fbDados));
                     window._r8MeuUltimoSyncTs = fbDados._syncTs || Date.now();
@@ -19667,7 +19686,7 @@ window.renderAuditoria = function() {
     if (!el) return;
     var filtroMod = document.getElementById('auditoriaFiltroModulo')?.value || '';
     var busca     = (document.getElementById('auditoriaBusca')?.value || '').toLowerCase();
-    var lista = (dadosERP.auditoria||[]).slice().sort(function(x,y){ return String(y.ts||'').localeCompare(String(x.ts||'')); }).filter(function(a){
+    var lista = window._r8SyncMesclarAuditoria(dadosERP.auditoria, []).slice().sort(function(x,y){ return String(y.ts||'').localeCompare(String(x.ts||'')); }).filter(function(a){
         if (filtroMod && a.modulo !== filtroMod) return false;
         if (busca && !(a.usuario+a.detalhe+a.acao).toLowerCase().includes(busca)) return false;
         return true;
