@@ -28,7 +28,7 @@
     // aparelhos (link, app, qualquer celular/tablet), assim que tiverem
     // internet — sem nenhuma ação do usuário.
     // ══════════════════════════════════════════════════════════════════
-    window.R8_BUILD = '2026-12-28-8';
+    window.R8_BUILD = '2026-12-28-10';
     // Endereço público do sistema (usado nos QR Codes de lote, barril, equipamento e câmara fria). Para trocar de domínio, altere só esta linha.
     window.R8_URL_PUBLICA = 'https://rota8cervejaria.com.br';
     // Data de hoje (AAAA-MM-DD) no horário LOCAL — toISOString() usa UTC e, depois das 21h no Brasil, devolvia amanhã.
@@ -26124,8 +26124,182 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
         });
     }
 
+    // ── Clube mensal (caso pontual 28/12/2026) ──
+    // Assinante confirmado ganha ciclo de parcelas/remessas mensais:
+    // semestral 6, anual 12. Parcelado: parcela+frete todo mês.
+    // À vista: plano pago no mês 1, meses seguintes só o frete do envio.
+    // Cada mês: aguardando -> confirmado (Admin, Auditoria, Financeiro)
+    // -> enviado (data). Envio/entrega só com o mês confirmado.
+    function clubeMeses(c) {
+        var cod = String(c.planoCodigo || '').toLowerCase();
+        if (cod === 'semestral') return 6;
+        if (cod === 'anual') return 12;
+        var r = parseInt(c.remessas, 10);
+        if (r === 6 || r === 12) return r;
+        return /anual/i.test(c.plano || '') ? 12 : 6;
+    }
+    function clubeFrete(c) {
+        var f = Number(c.freteFixoValor);
+        if (!(f > 0)) f = Number(c.fretePrimeiroEnvio);
+        return f > 0 ? f : 0;
+    }
+    function clubeSomarMeses(iso, n) {
+        var d = new Date(iso); if (isNaN(d)) d = new Date();
+        var dia = d.getDate();
+        d.setDate(1); d.setMonth(d.getMonth() + n);
+        var ultimo = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+        d.setDate(Math.min(dia, ultimo));
+        return d.toISOString();
+    }
+    function clubeCriarCiclo(c, inicioIso, mes1Confirmado) {
+        var meses = clubeMeses(c), frete = clubeFrete(c);
+        var parcelado = Number(c.parcela) > 0;
+        var parcelas = [];
+        for (var i = 0; i < meses; i++) {
+            var valor = parcelado ? Number(c.parcela) : (i === 0 ? (Number(c.valorAvista) || Number(c.valorPlanoTotal) || 0) : 0);
+            parcelas.push({
+                n: i + 1, vencimento: clubeSomarMeses(inicioIso, i),
+                valorParcela: valor, frete: frete, valorTotal: valor + frete,
+                status: (i === 0 && mes1Confirmado) ? 'confirmado' : 'aguardando',
+                confirmadoEm: (i === 0 && mes1Confirmado) ? inicioIso : null,
+                enviadoEm: null
+            });
+        }
+        c.cicloClube = { inicio: inicioIso, meses: meses, forma: parcelado ? 'parcelado' : 'avista', parcelas: parcelas };
+        return c.cicloClube;
+    }
+    function clubeGarantirCiclo(c) {
+        if (!assinanteAtivo(c)) return null;
+        if (c.cicloClube && Array.isArray(c.cicloClube.parcelas) && c.cicloClube.parcelas.length) return c.cicloClube;
+        // Migração segura: gera do pagamento confirmado/cadastro, sem
+        // apagar nada e sem lançar Financeiro de novo (mês 1 já pago).
+        var inicio = c.pagamentoConfirmadoEm || c.aprovadoEm || c.criadoEm || new Date().toISOString();
+        var ciclo = clubeCriarCiclo(c, inicio, true);
+        ciclo.migrado = true;
+        return ciclo;
+    }
+    function clubeParcelaAtual(c) {
+        var ciclo = clubeGarantirCiclo(c); if (!ciclo) return null;
+        return ciclo.parcelas.find(function(p) { return p.status !== 'enviado'; }) || null;
+    }
+    function clubeLancamentoFinanceiro(c, p) {
+        if (!dadosERP.financeiro) dadosERP.financeiro = {};
+        if (!Array.isArray(dadosERP.financeiro.r8v)) dadosERP.financeiro.r8v = [];
+        var chave = 'clube:' + c.id + ':' + (c.cicloClube ? c.cicloClube.inicio : '') + ':' + p.n;
+        if (dadosERP.financeiro.r8v.some(function(f) { return f.origemClube === chave; })) return false;
+        dadosERP.financeiro.r8v.push({
+            id: 'CLUBE_' + Date.now() + '_' + p.n, data: new Date().toISOString().slice(0, 10),
+            valor: p.valorTotal, tipo: 'Clube do Assinante',
+            descricao: 'Clube — ' + (c.nome || '') + ' · mês ' + p.n + ' de ' + c.cicloClube.meses,
+            pagamento: 'PIX', status: 'recebido', criadoEm: new Date().toISOString(), origemClube: chave
+        });
+        return true;
+    }
+    function clubeAtrasada(p) {
+        return p && p.status === 'aguardando' && Date.parse(p.vencimento) < Date.now() - 86400000;
+    }
+    function linhasCicloClube(c, ehAdmin) {
+        var ciclo = clubeGarantirCiclo(c); if (!ciclo) return '';
+        var atual = clubeParcelaAtual(c);
+        var h = '<div style="margin-top:10px;border-top:1px solid #f0e4c0;padding-top:8px">';
+        if (!atual) {
+            h += '<div style="font-size:13px;font-weight:800;color:#15803d">Ciclo concluído — ' + ciclo.meses + ' de ' + ciclo.meses + ' meses enviados.</div>';
+        } else {
+            var atraso = clubeAtrasada(atual);
+            h += '<div style="font-size:13px;font-weight:800;color:' + (atraso ? '#b91c1c' : '#2c1810') + '">'
+                + 'Mês ' + atual.n + ' de ' + ciclo.meses + ': ' + brl(atual.valorTotal)
+                + ' (' + (atual.valorParcela > 0 ? brl(atual.valorParcela) + ' + frete ' + brl(atual.frete) : 'frete ' + brl(atual.frete)) + ')'
+                + ' · vence ' + esc(dataHoraBR(atual.vencimento).slice(0, 10))
+                + (atraso ? ' · ATRASADO' : '')
+                + (atual.status === 'confirmado' ? ' · pagamento confirmado, aguardando envio' : ' · aguardando pagamento')
+                + '</div>';
+            if (ehAdmin && atual.status === 'aguardando')
+                h += '<button data-r8-fn="_r8ConfirmarMesClube" data-r8-arg="' + esc(c.id) + '" style="margin-top:8px;padding:9px 12px;background:#15803d;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">Confirmar pagamento do mês</button>';
+            if (ehAdmin && atual.status === 'confirmado')
+                h += '<button data-r8-fn="_r8RegistrarEnvioClube" data-r8-arg="' + esc(c.id) + '" style="margin-top:8px;padding:9px 12px;background:#8a6414;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">Registrar envio</button>';
+        }
+        h += '<div style="font-size:12px;color:#5f6f84;line-height:1.6;margin-top:8px">'
+            + ciclo.parcelas.map(function(p) {
+                var st = p.status === 'enviado' ? 'enviado ' + dataHoraBR(p.enviadoEm).slice(0, 10)
+                    : p.status === 'confirmado' ? 'confirmado ' + dataHoraBR(p.confirmadoEm).slice(0, 10)
+                    : (clubeAtrasada(p) ? 'atrasado' : 'aguardando');
+                return 'Mês ' + p.n + ': ' + brl(p.valorTotal) + ' · ' + esc(st);
+            }).join('<br>')
+            + '</div></div>';
+        return h;
+    }
+    window._r8ConfirmarMesClube = function(id) {
+        if (!window._r8ExigirAdmin('Confirmar pagamento do mês é restrito a Administradores.')) return;
+        var arr = todos(); var c = arr.find(function(x) { return x.id === id; });
+        var p = c && clubeParcelaAtual(c);
+        if (!p || p.status !== 'aguardando') { R8.toast.aviso('Não há mês aguardando pagamento.'); return; }
+        window.confirmarAcao({
+            titulo: 'Confirmar pagamento do mês',
+            msg: 'Confirmou o Pix de ' + (c.nome || 'assinante') + ' — mês ' + p.n + ' de ' + c.cicloClube.meses + ' (' + brl(p.valorTotal) + ')? Libera o envio deste mês e lança no Financeiro.',
+            labelOk: 'Confirmar pagamento',
+            onConfirm: function() {
+                p.status = 'confirmado'; p.confirmadoEm = new Date().toISOString();
+                dadosERP.clientes = arr;
+                clubeLancamentoFinanceiro(c, p);
+                if (typeof registrarAuditoria === 'function')
+                    registrarAuditoria('Clientes', 'confirmar_mes_clube', 'ASSINANTE — ' + (c.nome || '') + ' (' + id + ') · mês ' + p.n + '/' + c.cicloClube.meses + ' · ' + brl(p.valorTotal));
+                salvarTudo();
+                R8.toast.ok('Mês ' + p.n + ' confirmado — envio liberado.');
+                window._renderClientes();
+            }
+        });
+    };
+    window._r8RegistrarEnvioClube = function(id) {
+        if (!window._r8ExigirAdmin('Registrar envio é restrito a Administradores.')) return;
+        var arr = todos(); var c = arr.find(function(x) { return x.id === id; });
+        var p = c && clubeParcelaAtual(c);
+        if (!p || p.status !== 'confirmado') { R8.toast.aviso('Envio só após o pagamento do mês confirmado.'); return; }
+        window.confirmarAcao({
+            titulo: 'Registrar envio',
+            msg: 'Registrar o envio do mês ' + p.n + ' para ' + (c.nome || 'assinante') + ' hoje?',
+            labelOk: 'Registrar envio',
+            onConfirm: function() {
+                p.status = 'enviado'; p.enviadoEm = new Date().toISOString();
+                dadosERP.clientes = arr;
+                if (typeof registrarAuditoria === 'function')
+                    registrarAuditoria('Clientes', 'registrar_envio_clube', 'ASSINANTE — ' + (c.nome || '') + ' (' + id + ') · mês ' + p.n + '/' + c.cicloClube.meses);
+                salvarTudo();
+                R8.toast.ok('Envio do mês ' + p.n + ' registrado.');
+                window._renderClientes();
+            }
+        });
+    };
+    window._r8Clube = { criarCiclo: clubeCriarCiclo, garantirCiclo: clubeGarantirCiclo, parcelaAtual: clubeParcelaAtual, atrasada: clubeAtrasada, lancamento: clubeLancamentoFinanceiro };
+    // ── Assinantes em dois cards (pedido de Joacir, 28/12/2026) ──
+    // Página menos poluída: dois cards de entrada e, dentro de cada
+    // um, lista enxuta só com nome + CPF; o clique abre o card
+    // completo atual. Interpretação da divisão pelos planos reais:
+    // "Plano Mensal" = quem paga mês a mês (parcelado, semestral ou
+    // anual); "Plano Semestral/Anual" = quem pagou à vista. Para
+    // mudar a divisão, basta ajustar grupoAssinante() abaixo.
+    // Aguardando PIX e Expirados continuam visíveis como hoje.
+    var assinantesGrupo = null;      // null | 'mensal' | 'avista'
+    var assinanteAbertoId = null;    // id do card completo aberto
+    function grupoAssinante(c) {
+        if (c.cicloClube && c.cicloClube.forma) return c.cicloClube.forma === 'parcelado' ? 'mensal' : 'avista';
+        if (Number(c.parcela) > 0) return 'mensal';
+        return /parcel|mensal/i.test(c.formaPagamento || '') ? 'mensal' : 'avista';
+    }
+    function badgeSituacaoMes(c) {
+        var atual = clubeParcelaAtual(c);
+        var txt, bg, cor;
+        if (!atual) { txt = 'Ciclo concluído'; bg = '#dcfce7'; cor = '#15803d'; }
+        else if (clubeAtrasada(atual)) { txt = 'Mês ' + atual.n + ' atrasado'; bg = '#fee2e2'; cor = '#b91c1c'; }
+        else if (atual.status === 'confirmado') { txt = 'Mês ' + atual.n + ' · envio liberado'; bg = '#dcfce7'; cor = '#15803d'; }
+        else { txt = 'Mês ' + atual.n + ' · aguardando pagamento'; bg = '#fef3c7'; cor = '#92400e'; }
+        return '<span style="background:' + bg + ';color:' + cor + ';border-radius:999px;padding:2px 8px;font-size:11px;font-weight:700;white-space:nowrap">' + esc(txt) + '</span>';
+    }
+    window._r8AssinantesGrupo = function(g) { assinantesGrupo = g || null; assinanteAbertoId = null; window._renderClientes(); };
+    window._r8AssinanteAbrir = function(id) { assinanteAbertoId = id || null; window._renderClientes(); };
     function pintarAssinantes(box) {
         expirarAguardandoPixVencidos(); // v19: vence 48h -> Expirados (sem apagar)
+        var _semCiclo = todos().filter(function(c){ return assinanteAtivo(c) && !c.cicloClube; });
+        if (_semCiclo.length) { _semCiclo.forEach(clubeGarantirCiclo); dadosERP.clientes = todos(); salvarTudo(); }
         // Item 2 v18: a fila mostra os aguardando_pix reais (em clientes,
         // vindos da landing) e, sem duplicar, os pedidos legados de
         // clientes_pendentes que ainda existirem (fluxo antigo).
@@ -26179,13 +26353,48 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
         var ativos = todos().filter(assinanteAtivo); // item 2 v18: aguardando_pix não é ativo; v19: expirado também não
         h += '<div style="font-weight:800;font-size:13px;color:#2c1810;margin:18px 0 8px">Assinantes ativos (' + ativos.length + ')</div>';
         if (!ativos.length) h += '<p style="color:#7a6a5a;font-size:13px">Nenhum assinante ativo ainda.</p>';
-        h += ativos.map(function(c) {
-            return '<div style="background:#fff;border:2px solid #c49a2b;border-radius:12px;padding:12px;margin-bottom:8px">'
-                + '<div style="font-weight:800;font-size:15px;letter-spacing:.4px;color:#2c1810;margin-bottom:8px">' + esc(tituloPlano(c)) + '</div>'
-                + linhasCliente(c)
-                + '<button data-r8-fn="_cliExcluir" data-r8-arg="' + esc(c.id) + '" style="margin-top:10px;padding:6px 10px;background:#fff;color:#b91c1c;border:1px solid #fecaca;border-radius:8px;font-size:12px;cursor:pointer">Excluir</button>'
+        var mensal = ativos.filter(function(c) { return grupoAssinante(c) === 'mensal'; });
+        var avista = ativos.filter(function(c) { return grupoAssinante(c) !== 'mensal'; });
+        var aberto = assinanteAbertoId ? ativos.find(function(c) { return c.id === assinanteAbertoId; }) : null;
+        if (aberto) {
+            // Card completo atual, sem tirar nada: ciclo, confirmar
+            // pagamento do mês, registrar envio, excluir.
+            h += '<button data-r8-fn="_r8AssinanteAbrir" data-r8-arg="" style="margin-bottom:8px;padding:8px 12px;background:#2c1810;color:#f0c674;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer">← Voltar à lista</button>'
+                + '<div style="background:#fff;border:2px solid #c49a2b;border-radius:12px;padding:12px;margin-bottom:8px">'
+                + '<div style="font-weight:800;font-size:15px;letter-spacing:.4px;color:#2c1810;margin-bottom:8px">' + esc(tituloPlano(aberto)) + '</div>'
+                + linhasCliente(aberto)
+                + linhasAssinatura(aberto)
+                + linhasCicloClube(aberto, ehAdmin)
+                + '<button data-r8-fn="_cliExcluir" data-r8-arg="' + esc(aberto.id) + '" style="margin-top:10px;padding:6px 10px;background:#fff;color:#b91c1c;border:1px solid #fecaca;border-radius:8px;font-size:12px;cursor:pointer">Excluir</button>'
                 + '</div>';
-        }).join('');
+        } else if (assinantesGrupo === 'mensal' || assinantesGrupo === 'avista') {
+            var listaGrupo = assinantesGrupo === 'mensal' ? mensal : avista;
+            h += '<button data-r8-fn="_r8AssinantesGrupo" data-r8-arg="" style="margin-bottom:8px;padding:8px 12px;background:#2c1810;color:#f0c674;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer">← Voltar</button>'
+                + '<div style="font-weight:800;font-size:14px;color:#2c1810;margin-bottom:8px">'
+                + (assinantesGrupo === 'mensal' ? 'Plano Mensal — paga mês a mês' : 'Plano Semestral/Anual — à vista')
+                + ' (' + listaGrupo.length + ')</div>';
+            if (!listaGrupo.length) h += '<p style="color:#7a6a5a;font-size:13px">Nenhum assinante neste plano.</p>';
+            // Lista enxuta: somente nome + CPF (+ situação do mês).
+            h += listaGrupo.map(function(c) {
+                return '<button data-r8-fn="_r8AssinanteAbrir" data-r8-arg="' + esc(c.id) + '" style="display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:#fff;border:2px solid #c49a2b;border-radius:12px;padding:12px;margin-bottom:8px;cursor:pointer">'
+                    + '<span style="flex:1;min-width:0"><span style="display:block;font-weight:800;font-size:14px;color:#2c1810;word-break:break-word">' + esc(valorOuTraco(c.nome)) + '</span>'
+                    + '<span style="display:block;font-size:12px;color:#5f6f84;margin-top:2px">CPF: ' + esc(valorOuTraco(c.documento || c.cpf)) + '</span></span>'
+                    + badgeSituacaoMes(c)
+                    + '<span style="color:#8a6414;font-weight:800">›</span></button>';
+            }).join('');
+        } else if (ativos.length) {
+            // Dois cards de entrada, com contagem.
+            var cardEntrada = function(g, titulo, sub, n, cor) {
+                return '<button data-r8-fn="_r8AssinantesGrupo" data-r8-arg="' + g + '" style="flex:1;min-width:140px;background:#fff;border:2px solid #c49a2b;border-radius:12px;padding:16px 12px;cursor:pointer;text-align:center">'
+                    + '<span style="display:block;font-size:26px;font-weight:800;color:' + cor + '">' + n + '</span>'
+                    + '<span style="display:block;font-weight:800;font-size:14px;color:#2c1810;margin-top:4px">' + titulo + '</span>'
+                    + '<span style="display:block;font-size:12px;color:#5f6f84;margin-top:2px">' + sub + '</span></button>';
+            };
+            h += '<div style="display:flex;gap:8px;flex-wrap:wrap">'
+                + cardEntrada('mensal', 'Plano Mensal', 'paga mês a mês (parcelado)', mensal.length, '#7c3aed')
+                + cardEntrada('avista', 'Plano Semestral/Anual', 'pagou à vista', avista.length, '#15803d')
+                + '</div>';
+        }
         box.innerHTML = h;
     }
 
@@ -26314,9 +26523,11 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
             onConfirm: function() {
                 c.statusPagamento = 'confirmado';
                 c.pagamentoConfirmadoEm = new Date().toISOString();
+                clubeCriarCiclo(c, c.pagamentoConfirmadoEm, true);
                 delete c.expiradoEm;
                 c.ativo = true;
                 dadosERP.clientes = arr;
+                clubeLancamentoFinanceiro(c, c.cicloClube.parcelas[0]);
                 if (typeof registrarAuditoria === 'function')
                     registrarAuditoria('Clientes', 'confirmar_pagamento', 'ASSINANTE — ' + (c.nome || '') + ' (' + id + ')' + (hoje !== undefined && hoje !== null && hoje !== '' ? ' · hoje ' + brl(hoje) : '') + (estavaExpirado ? ' · após expiração de 48h' : ''));
                 salvarTudo();
@@ -26448,6 +26659,8 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
         var _cliEntrega = clienteId ? todos().find(function(x) { return x.id === clienteId; }) : null;
         if (_cliEntrega && expiradoPix(_cliEntrega)) { R8.toast.aviso('Assinante com reserva expirada (48h sem PIX) — confirme o pagamento em Clientes > Assinantes > Expirados antes da entrega.'); return; }
         if (_cliEntrega && aguardandoPix(_cliEntrega)) { R8.toast.aviso('Assinante aguardando pagamento (Pix) — confirme o pagamento em Clientes > Assinantes antes da entrega.'); return; }
+        var _parcelaEntrega = _cliEntrega ? clubeParcelaAtual(_cliEntrega) : null;
+        if (_cliEntrega && (!_parcelaEntrega || _parcelaEntrega.status !== 'confirmado')) { R8.toast.aviso('Envio só após o pagamento do mês confirmado — confirme em Clientes > Assinantes.'); return; }
         if (!data) { R8.toast.aviso('Informe a data.'); return; }
         if (isNaN(qtd) || qtd <= 0) { R8.toast.aviso('Informe uma quantidade válida.'); return; }
         var partes = loteChave.split('|');
@@ -26465,6 +26678,7 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
             embalagemCodigo: prod.embalagemCodigo || '', data: data, estilo: prod.estilo,
             quantidadeUn: latas, quantidade: qtd, destino: destino, clienteId: clienteId, observacoes: obs
         });
+        if (_parcelaEntrega) { _parcelaEntrega.status = 'enviado'; _parcelaEntrega.enviadoEm = new Date().toISOString(); dadosERP.clientes = todos(); }
         salvarDadosLocal();
         document.getElementById('vendaLoteASS').value = '';
         document.getElementById('vendaEstiloASS').value = '';
