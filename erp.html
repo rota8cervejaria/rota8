@@ -28,7 +28,7 @@
     // aparelhos (link, app, qualquer celular/tablet), assim que tiverem
     // internet — sem nenhuma ação do usuário.
     // ══════════════════════════════════════════════════════════════════
-    window.R8_BUILD = '2026-12-28-3';
+    window.R8_BUILD = '2026-12-28-5';
     // Endereço público do sistema (usado nos QR Codes de lote, barril, equipamento e câmara fria). Para trocar de domínio, altere só esta linha.
     window.R8_URL_PUBLICA = 'https://rota8cervejaria.com.br';
     // Data de hoje (AAAA-MM-DD) no horário LOCAL — toISOString() usa UTC e, depois das 21h no Brasil, devolvia amanhã.
@@ -2990,13 +2990,25 @@ R8.toast = (function() {
         if (!c) return;
         // Aviso com chave nunca empilha (2026-12-27): o novo substitui o
         // anterior de mesma chave — no máximo um por vez na tela.
+        // Teto duro (2026-12-28): a remoção vale para o DOCUMENTO inteiro,
+        // não só para este container — container recriado, script
+        // reexecutado ou render que troque o nó não pode deixar avisos
+        // antigos vivos empilhando. Mesma mensagem também substitui,
+        // mesmo sem chave.
         if (chave) {
-            var antigos = c.querySelectorAll('[data-r8-toast-chave="' + chave + '"]');
-            antigos.forEach(function(el){ el.remove(); });
+            document.querySelectorAll('[data-r8-toast-chave="' + chave + '"]')
+                .forEach(function(el){ el.remove(); });
         }
+        document.querySelectorAll('.r8-toast[data-r8-toast-msg]').forEach(function(el){
+            if (el.getAttribute('data-r8-toast-msg') === String(msg)) el.remove();
+        });
+        // Nunca mais de 3 avisos visíveis: os mais antigos saem primeiro.
+        var visiveis = c.querySelectorAll('.r8-toast');
+        for (var i = 0; i < visiveis.length - 2; i++) visiveis[i].remove();
         var t = document.createElement('div');
         t.className = 'r8-toast r8-toast-' + tipo;
         if (chave) t.setAttribute('data-r8-toast-chave', chave);
+        t.setAttribute('data-r8-toast-msg', String(msg));
         t.innerHTML = '<span class="r8-toast-icon">' + (_icons[tipo] || '●') + '</span>'
             + '<span class="r8-toast-msg">' + R8.esc(msg) + '</span>'
             + '<button class="r8-toast-close" onclick="this.parentElement.remove()">×</button>';
@@ -4045,12 +4057,19 @@ window.fazerLoginEmailSenha = function() {
                 window._r8PapelUsuario = 'admin';
                 window._r8SessaoLiberada = true;
                 window._r8CaminhoLogin = 'novo-email-senha';
-                _r8GarantirUsuarioAdmin(uid, email);
                 usuarioAtual = cred.user;
-                if (loadEl) loadEl.style.display = 'none';
-                if (btn) btn.disabled = false;
                 if (typeof window._r8PedirOperador === 'function') window._r8PedirOperador();
-                carregarDadosFirebase();
+                // v22: esperar o registro usuarios/{uid} constar
+                // admin+aprovado ANTES de carregar/gravar — as regras
+                // só aceitam gravação de conta aprovada, e a primeira
+                // gravação (ex.: expiração de 48h ao abrir Assinantes)
+                // corria na frente dessa garantia e voltava
+                // PERMISSION_DENIED.
+                Promise.resolve(_r8GarantirUsuarioAdmin(uid, email)).then(function() {
+                    if (loadEl) loadEl.style.display = 'none';
+                    if (btn) btn.disabled = false;
+                    carregarDadosFirebase();
+                });
                 return;
             }
             // Migração automática: se o e-mail é o admin já conhecido,
@@ -4251,9 +4270,9 @@ window.loginFirebase = function() {
                     // como registro Admin aprovado em usuarios/{uid} — sem
                     // isso, o novo sistema de contas individuais não saberia
                     // quem é administrador quando outras pessoas se cadastrarem.
-                    _r8GarantirUsuarioAdmin(cred.user.uid, 'cervejariaportobelosc@gmail.com', usuarioAtual && usuarioAtual.displayName);
                     console.log('[R8] Autenticado de verdade no Firebase Auth — dados agora sincronizam na nuvem.');
-                    _prosseguirAposAuth();
+                    // v22: idem — só prossegue com o registro aprovado gravado.
+                    Promise.resolve(_r8GarantirUsuarioAdmin(cred.user.uid, 'cervejariaportobelosc@gmail.com', usuarioAtual && usuarioAtual.displayName)).then(_prosseguirAposAuth);
                 })
                 .catch(function(err) {
                     console.warn('[R8] ATENÇÃO: login local OK, mas Firebase Auth falhou — dados podem NÃO estar salvando na nuvem:', err && err.message);
@@ -4282,11 +4301,12 @@ window.loginFirebase = function() {
                 window._r8PapelUsuario = 'admin';
                 window._r8SessaoLiberada = true;
                 window._r8CaminhoLogin = 'antigo-fallback';
-                _r8GarantirUsuarioAdmin(cred.user.uid, 'cervejariaportobelosc@gmail.com', usuarioAtual && usuarioAtual.displayName);
                 if (typeof window._r8PedirOperador === 'function') window._r8PedirOperador();
-                if (loadEl) loadEl.style.display = 'none';
-                if (btn) btn.disabled = false;
-                carregarDadosFirebase();
+                Promise.resolve(_r8GarantirUsuarioAdmin(cred.user.uid, 'cervejariaportobelosc@gmail.com', usuarioAtual && usuarioAtual.displayName)).then(function() {
+                    if (loadEl) loadEl.style.display = 'none';
+                    if (btn) btn.disabled = false;
+                    carregarDadosFirebase();
+                });
             })
             .catch(function(err) {
                 window._r8LoginNestaAbertura = false;
@@ -4649,9 +4669,31 @@ window._r8AvisoSyncExterno = function(fbDados, snapshotAnterior, agora) {
     // Sem mudança real de conteúdo (só metadado/eco) não avisa.
     if (!window._r8SyncModulosDivergentes(snapshotAnterior, fbDados).length)
         return false;
+    // Teto duro (2026-12-28): no aparelho real o aviso voltou a empilhar
+    // — outro aparelho/aba gravando em cascata gera mudança "real" a
+    // cada gravação, e 15 s não segurava. Agora: no máximo 1 aviso a
+    // cada 60 s, com o instante guardado em sessionStorage (sobrevive
+    // a recarregar/reexecutar o script na mesma aba); em tempestade
+    // (4+ mudanças externas em 60 s, ex.: outro aparelho em loop),
+    // avisa uma vez e silencia por 5 minutos. A tela continua
+    // sincronizando em silêncio — só o aviso é contido.
+    var _persistir = !agora;
     agora = agora || Date.now();
-    if (agora - window._r8UltimoAvisoSyncExternoEm < 15000) return false;
+    var ultimo = window._r8UltimoAvisoSyncExternoEm || 0;
+    if (_persistir) {
+        try { ultimo = Math.max(ultimo, Number(sessionStorage.getItem('r8_aviso_sync_externo_em')) || 0); } catch(e) { /* sem sessionStorage: vale o teto em memória */ }
+    }
+    var tempestade = window._r8AvisoSyncTempestade ||
+        (window._r8AvisoSyncTempestade = { inicio: 0, total: 0, silencioAte: 0 });
+    if (agora - tempestade.inicio > 60000) { tempestade.inicio = agora; tempestade.total = 0; }
+    tempestade.total++;
+    if (tempestade.total >= 4) tempestade.silencioAte = agora + 300000;
+    if (agora < tempestade.silencioAte && agora - ultimo < 300000) return false;
+    if (agora - ultimo < 60000) return false;
     window._r8UltimoAvisoSyncExternoEm = agora;
+    if (_persistir) {
+        try { sessionStorage.setItem('r8_aviso_sync_externo_em', String(agora)); } catch(e) { /* sem sessionStorage: vale o teto em memória */ }
+    }
     return true;
 };
 
@@ -4941,6 +4983,10 @@ function _r8ChaveDia(d) {
 function _r8BackupDiarioSeNecessario(_db, payload, forcar) {
     try {
         var chave = _r8ChaveDia();
+        // Uma gravação em curso por dia (2026-12-28): conferir-ao-abrir
+        // e primeiro salvamento disparavam juntos, antes da marca local
+        // existir, e o backup do dia era gravado duas vezes.
+        if (window._r8BackupDiarioEmCurso === chave) return;
         if (!forcar && localStorage.getItem('r8_backup_dia') === chave) {
             // Backup de hoje já feito (talvez por versão/aparelho anterior):
             // registra no painel de saúde em vez de sair em silêncio —
@@ -4950,13 +4996,15 @@ function _r8BackupDiarioSeNecessario(_db, payload, forcar) {
             return;
         }
         var copia = JSON.parse(JSON.stringify(payload));
+        window._r8BackupDiarioEmCurso = chave;
         _db.ref('erp/rota8cervejaria/backups/' + chave).set({ geradoEm: Date.now(), dados: copia })
             .then(function() {
+                window._r8BackupDiarioEmCurso = null;
                 try { localStorage.setItem('r8_backup_dia', chave); } catch(e) { R8.log.umaVezSessao('backup:diario-marca-local', e); }
                 if (window._r8SaudeRegistrarBackup) window._r8SaudeRegistrarBackup('diario');
                 _r8LimparBackupsAntigos(_db, 14);
             })
-            .catch(function(e) { R8.log.erro('backup:diario', e, { toast: true, tipoToast: 'aviso', umaVezPorDia: 'backup-diario',
+            .catch(function(e) { window._r8BackupDiarioEmCurso = null; R8.log.erro('backup:diario', e, { toast: true, tipoToast: 'aviso', umaVezPorDia: 'backup-diario',
             mensagemUsuario: 'O backup diário na nuvem não foi gravado. Seus dados principais foram salvos; verifique as permissões do Firebase ou faça um Backup JSON manual.' }); });
     } catch(e) { R8.log.erro('backup:diario', e, { toast: true, tipoToast: 'aviso', umaVezPorDia: 'backup-diario',
         mensagemUsuario: 'O backup diário na nuvem não foi gravado. Seus dados principais foram salvos; verifique as permissões do Firebase ou faça um Backup JSON manual.' }); }
@@ -5085,6 +5133,28 @@ function salvarDadosFirebase(aoConcluir, _ehRetentativa) {
     // uma mudança que outro aparelho salvou há poucos instantes num módulo
     // diferente do que foi editado aqui.
     var modulosAlterados = _r8ModulosAlterados(window._r8UltimoSnapshotServidor, dadosLimpos);
+    // Sem mudança real, sem gravação (2026-12-28): antes, todo
+    // salvamento regravava a árvore inteira com _syncTs novo mesmo sem
+    // nada alterado — cada regravação virava "mudança de outro
+    // dispositivo" nos demais aparelhos e alimentava cascata/ping-pong
+    // de avisos. Se nenhum módulo mudou, a Auditoria unida é a mesma do
+    // servidor e o marcador de limpeza não mudou, já está sincronizado:
+    // conclui sem gravar. Edição pendente de verdade sempre aparece em
+    // modulosAlterados/Auditoria, então nada pendente é descartado.
+    if (!modulosAlterados.length && window._r8UltimoSnapshotServidor) {
+        var _snap = window._r8UltimoSnapshotServidor;
+        var _audUnidaSemMudanca = window._r8SyncMesclarAuditoria(
+            _snap.auditoria, dadosLimpos.auditoria,
+            window._r8AuditoriaLimpaEmDe(_snap, dadosLimpos));
+        if (_r8SyncIgual(_audUnidaSemMudanca, _snap.auditoria) &&
+            (dadosLimpos._auditoriaLimpaEm || '') === (_snap._auditoriaLimpaEm || '')) {
+            window._r8SyncUltimoOk = true;
+            _r8SyncLimparPendente();
+            mostrarSync('sync-ok', '✓ Sincronizado');
+            _concluirSync();
+            return;
+        }
+    }
     _r8SyncMarcarPendente(modulosAlterados);
 
     function _montarPayload(baseServidor, manterMinha, conflitos) {
@@ -5161,6 +5231,10 @@ function salvarDadosFirebase(aoConcluir, _ehRetentativa) {
                     // app) — o retry automático já cuida disso, então o aviso
                     // fica mais calmo em vez de parecer um erro grave.
                     mostrarSync('sync-error', '⟳ Reconectando… será sincronizado automaticamente', 5000);
+                } else if (/PERMISSION_DENIED|Permission denied/i.test(msg)) {
+                    // v22: permissão negada não é falha de rede — é regra
+                    // do Firebase ou conta sem aprovação registrada.
+                    mostrarSync('sync-error', '✗ Erro ao gravar: permissão negada no Firebase. Confira se as regras novas foram publicadas e se sua conta está aprovada. A edição ficou pendente neste aparelho.', 8000);
                 } else {
                     mostrarSync('sync-error', '✗ Erro ao gravar: ' + msg);
                 }
@@ -19209,8 +19283,7 @@ function _iniciarAuthListener() {
                 window._r8PapelUsuario = 'admin';
                 window._r8SessaoLiberada = true;
                 window._r8CaminhoLogin = 'sessao-retomada-admin';
-                _r8GarantirUsuarioAdmin(user.uid, user.email, user.displayName);
-                carregarDadosFirebase();
+                Promise.resolve(_r8GarantirUsuarioAdmin(user.uid, user.email, user.displayName)).then(function() { carregarDadosFirebase(); });
                 return;
             }
             _r8VerificarAprovacaoUsuario(user.uid, function() {
@@ -25850,9 +25923,17 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
     // gravado é 'expirado_pix' e nada vence outra vez.
     function expirarAguardandoPixVencidos() {
         var arr = todos();
+        // Anti ping-pong (2026-12-28): se outro aparelho em versão
+        // antiga regravar o cadastro como aguardando_pix, a tela já o
+        // mostra expirado pelo prazo vencido (expiradoPix derivado) —
+        // não é preciso regravar a transição de novo nesta sessão, o
+        // que só alimentaria gravação contra gravação entre aparelhos.
+        var jaExpirados = window._r8ExpiradosPixNestaSessao ||
+            (window._r8ExpiradosPixNestaSessao = {});
         var vencidos = arr.filter(function(c) {
-            return c.tipo === 'ASSINANTE' && c.statusPagamento === 'aguardando_pix' && expiradoPix(c);
+            return c.tipo === 'ASSINANTE' && c.statusPagamento === 'aguardando_pix' && expiradoPix(c) && !jaExpirados[c.id];
         });
+        vencidos.forEach(function(c){ jaExpirados[c.id] = 1; });
         if (!vencidos.length) return 0;
         vencidos.forEach(function(c) {
             c.statusPagamento = 'expirado_pix';
