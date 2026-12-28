@@ -28,7 +28,7 @@
     // aparelhos (link, app, qualquer celular/tablet), assim que tiverem
     // internet — sem nenhuma ação do usuário.
     // ══════════════════════════════════════════════════════════════════
-    window.R8_BUILD = '2026-12-28-10';
+    window.R8_BUILD = '2026-12-28-11';
     // Endereço público do sistema (usado nos QR Codes de lote, barril, equipamento e câmara fria). Para trocar de domínio, altere só esta linha.
     window.R8_URL_PUBLICA = 'https://rota8cervejaria.com.br';
     // Data de hoje (AAAA-MM-DD) no horário LOCAL — toISOString() usa UTC e, depois das 21h no Brasil, devolvia amanhã.
@@ -26311,55 +26311,76 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
         aguardando.forEach(function(c) { if (c.origemPendenteId) idsAguardando[c.origemPendenteId] = 1; });
         var legados = pendentes.filter(function(p) { return !idsAguardando[p._id]; });
         var ehAdmin = window._r8PapelUsuario === 'admin';
-        var h = '<div style="font-weight:800;font-size:13px;color:#2c1810;margin:4px 0 8px">Aguardando pagamento (Pix)</div>';
-        if (!aguardando.length && !legados.length) h += '<p style="color:#7a6a5a;font-size:13px;margin-bottom:14px">Nenhum pedido aguardando pagamento.</p>';
-        h += aguardando.map(function(c) {
-            return '<div style="background:#fff;border:2px solid #c49a2b;border-radius:12px;padding:12px;margin-bottom:8px">'
-                + '<div style="font-weight:800;font-size:15px;letter-spacing:.4px;color:#2c1810;margin-bottom:8px">' + esc(tituloPlano(c)) + ' <span style="background:#fef3c7;color:#92400e;border-radius:999px;padding:2px 8px;font-size:11px;letter-spacing:0">Aguardando PIX</span></div>'
-                + linhasCliente(c)
-                + linhasAssinatura(c)
-                + (textoPrazoRestantePix(c) ? '<div style="font-size:13px;font-weight:700;color:#92400e;margin-top:6px">' + esc(textoPrazoRestantePix(c)) + '</div>' : '')
-                + '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">'
-                +   (ehAdmin ? '<button data-r8-fn="_r8ConfirmarPagamentoAssinante" data-r8-arg="' + esc(c.id) + '" style="flex:1;min-width:160px;padding:9px;background:#15803d;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">Confirmar pagamento</button>' : '')
-                +   '<button data-r8-fn="_cliExcluir" data-r8-arg="' + esc(c.id) + '" style="padding:9px 12px;background:#fff;color:#b91c1c;border:1px solid #fecaca;border-radius:8px;font-size:12px;cursor:pointer">Excluir</button>'
-                + '</div></div>';
-        }).join('');
-        h += legados.map(function(p) {
-            return '<div style="background:#fff;border:1px solid #f0e4c0;border-radius:14px;padding:14px;margin-bottom:12px">'
+        var ativos = todos().filter(assinanteAtivo);
+        var mensal = ativos.filter(function(c) { return grupoAssinante(c) === 'mensal'; });
+        var avista = ativos.filter(function(c) { return grupoAssinante(c) !== 'mensal'; });
+        // Correção de Joacir (28/12/2026): a tela inicial de Assinantes
+        // mostra SOMENTE os cards menu com contagem — nenhum card
+        // grande aberto. Dentro de cada menu, lista enxuta nome+CPF;
+        // o clique abre o card completo.
+        var cardMenu = function(g, titulo, sub, n, cor) {
+            return '<button data-r8-fn="_r8AssinantesGrupo" data-r8-arg="' + g + '" style="flex:1;min-width:140px;background:#fff;border:2px solid #c49a2b;border-radius:12px;padding:16px 12px;cursor:pointer;text-align:center">'
+                + '<span style="display:block;font-size:26px;font-weight:800;color:' + cor + '">' + n + '</span>'
+                + '<span style="display:block;font-weight:800;font-size:14px;color:#2c1810;margin-top:4px">' + titulo + '</span>'
+                + '<span style="display:block;font-size:12px;color:#5f6f84;margin-top:2px">' + sub + '</span></button>';
+        };
+        var btnVoltarLista = '<button data-r8-fn="_r8AssinanteAbrir" data-r8-arg="" style="margin-bottom:8px;padding:8px 12px;background:#2c1810;color:#f0c674;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer">← Voltar à lista</button>';
+        var btnVoltarMenu = '<button data-r8-fn="_r8AssinantesGrupo" data-r8-arg="" style="margin-bottom:8px;padding:8px 12px;background:#2c1810;color:#f0c674;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer">← Voltar</button>';
+        var linhaEnxuta = function(id, nome, doc, badge) {
+            return '<button data-r8-fn="_r8AssinanteAbrir" data-r8-arg="' + esc(id) + '" style="display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:#fff;border:2px solid #c49a2b;border-radius:12px;padding:12px;margin-bottom:8px;cursor:pointer">'
+                + '<span style="flex:1;min-width:0"><span style="display:block;font-weight:800;font-size:14px;color:#2c1810;word-break:break-word">' + esc(valorOuTraco(nome)) + '</span>'
+                + '<span style="display:block;font-size:12px;color:#5f6f84;margin-top:2px">CPF: ' + esc(valorOuTraco(doc)) + '</span></span>'
+                + badge
+                + '<span style="color:#8a6414;font-weight:800">›</span></button>';
+        };
+        var badgeSimples = function(txt, bg, cor) {
+            return '<span style="background:' + bg + ';color:' + cor + ';border-radius:999px;padding:2px 8px;font-size:11px;font-weight:700;white-space:nowrap">' + esc(txt) + '</span>';
+        };
+        var h = '';
+        // Card completo aberto (clique na lista enxuta).
+        var aberto = null, abertoLegado = null;
+        if (assinanteAbertoId) {
+            if (assinantesGrupo === 'aguardando') {
+                aberto = aguardando.find(function(c) { return c.id === assinanteAbertoId; });
+                if (!aberto) abertoLegado = legados.find(function(p) { return p._id === assinanteAbertoId; });
+            } else if (assinantesGrupo === 'expirados') {
+                aberto = expirados.find(function(c) { return c.id === assinanteAbertoId; });
+            } else if (assinantesGrupo === 'mensal' || assinantesGrupo === 'avista') {
+                aberto = ativos.find(function(c) { return c.id === assinanteAbertoId; });
+            }
+        }
+        if (abertoLegado) {
+            var p = abertoLegado;
+            h += btnVoltarLista
+                + '<div style="background:#fff;border:2px solid #c49a2b;border-radius:12px;padding:12px;margin-bottom:8px">'
                 + '<div style="font-weight:800;font-size:15px;color:#2c1810">' + esc(p.nome) + '</div>'
                 + '<div style="font-size:12px;color:#7a6a5a;margin-top:2px">' + esc(p.plano) + ' · ' + esc(p.remessas) + ' remessa(s)</div>'
                 + '<div style="font-size:12px;color:#2c1810;margin-top:8px;line-height:1.5">CPF: ' + esc(p.cpf) + '<br>Celular: ' + esc(p.celular) + '<br>' + esc(endereco(p)) + '</div>'
                 + '<div style="font-size:12px;color:#2c1810;margin-top:6px">Frete: ' + esc(p.frete_modalidade) + ' · Total: ' + brl(p.total) + '</div>'
-                + '<div style="font-size:10.5px;color:#a08f6f;margin-top:4px">Recebido em ' + esc(String(p.criadoEm || '').slice(0, 16).replace('T', ' ')) + '</div>'
                 + '<div style="display:flex;gap:8px;margin-top:10px">'
                 +   '<button data-r8-fn="_r8AprovarAssinante" data-r8-arg="' + esc(p._id) + '" style="flex:1;padding:9px;background:#15803d;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">Pagamento confirmado: aprovar</button>'
                 +   '<button data-r8-fn="_r8RejeitarAssinante" data-r8-arg="' + esc(p._id) + '" style="flex:1;padding:9px;background:#fff;color:#b91c1c;border:1px solid #fecaca;border-radius:8px;font-weight:700;cursor:pointer">Rejeitar</button>'
                 + '</div></div>';
-        }).join('');
-        h += '<div style="font-weight:800;font-size:13px;color:#2c1810;margin:18px 0 8px">Expirados (' + expirados.length + ')</div>';
-        if (!expirados.length) h += '<p style="color:#7a6a5a;font-size:13px;margin-bottom:14px">Nenhum cadastro expirado.</p>';
-        h += expirados.map(function(c) {
+        } else if (aberto && (assinantesGrupo === 'aguardando' || assinantesGrupo === 'expirados')) {
+            var c = aberto;
             var expirouEm = c.expiradoEm || (prazoPixMs(c) !== null ? new Date(prazoPixMs(c)).toISOString() : '');
-            return '<div style="background:#fff;border:2px solid #d6c7b2;border-radius:12px;padding:12px;margin-bottom:8px;opacity:.85">'
-                + '<div style="font-weight:800;font-size:15px;letter-spacing:.4px;color:#2c1810;margin-bottom:8px">' + esc(tituloPlano(c)) + ' <span style="background:#f3f4f6;color:#6b7280;border-radius:999px;padding:2px 8px;font-size:11px;letter-spacing:0">Expirado</span></div>'
+            h += btnVoltarLista
+                + '<div style="background:#fff;border:2px solid #c49a2b;border-radius:12px;padding:12px;margin-bottom:8px">'
+                + '<div style="font-weight:800;font-size:15px;letter-spacing:.4px;color:#2c1810;margin-bottom:8px">' + esc(tituloPlano(c)) + ' '
+                + (assinantesGrupo === 'aguardando'
+                    ? '<span style="background:#fef3c7;color:#92400e;border-radius:999px;padding:2px 8px;font-size:11px;letter-spacing:0">Aguardando PIX</span>'
+                    : '<span style="background:#f3f4f6;color:#6b7280;border-radius:999px;padding:2px 8px;font-size:11px;letter-spacing:0">Expirado</span>')
+                + '</div>'
                 + linhasCliente(c)
                 + linhasAssinatura(c)
-                + (expirouEm ? '<div style="font-size:13px;font-weight:700;color:#6b7280;margin-top:6px">Expirou em ' + esc(dataHoraBR(expirouEm)) + ' (48h sem pagamento do PIX)</div>' : '')
+                + (assinantesGrupo === 'aguardando' && textoPrazoRestantePix(c) ? '<div style="font-size:13px;font-weight:700;color:#92400e;margin-top:6px">' + esc(textoPrazoRestantePix(c)) + '</div>' : '')
+                + (assinantesGrupo === 'expirados' && expirouEm ? '<div style="font-size:13px;font-weight:700;color:#6b7280;margin-top:6px">Expirou em ' + esc(dataHoraBR(expirouEm)) + ' (48h sem pagamento do PIX)</div>' : '')
                 + '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">'
                 +   (ehAdmin ? '<button data-r8-fn="_r8ConfirmarPagamentoAssinante" data-r8-arg="' + esc(c.id) + '" style="flex:1;min-width:160px;padding:9px;background:#15803d;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">Confirmar pagamento</button>' : '')
                 +   '<button data-r8-fn="_cliExcluir" data-r8-arg="' + esc(c.id) + '" style="padding:9px 12px;background:#fff;color:#b91c1c;border:1px solid #fecaca;border-radius:8px;font-size:12px;cursor:pointer">Excluir</button>'
                 + '</div></div>';
-        }).join('');
-        var ativos = todos().filter(assinanteAtivo); // item 2 v18: aguardando_pix não é ativo; v19: expirado também não
-        h += '<div style="font-weight:800;font-size:13px;color:#2c1810;margin:18px 0 8px">Assinantes ativos (' + ativos.length + ')</div>';
-        if (!ativos.length) h += '<p style="color:#7a6a5a;font-size:13px">Nenhum assinante ativo ainda.</p>';
-        var mensal = ativos.filter(function(c) { return grupoAssinante(c) === 'mensal'; });
-        var avista = ativos.filter(function(c) { return grupoAssinante(c) !== 'mensal'; });
-        var aberto = assinanteAbertoId ? ativos.find(function(c) { return c.id === assinanteAbertoId; }) : null;
-        if (aberto) {
-            // Card completo atual, sem tirar nada: ciclo, confirmar
-            // pagamento do mês, registrar envio, excluir.
-            h += '<button data-r8-fn="_r8AssinanteAbrir" data-r8-arg="" style="margin-bottom:8px;padding:8px 12px;background:#2c1810;color:#f0c674;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer">← Voltar à lista</button>'
+        } else if (aberto) {
+            h += btnVoltarLista
                 + '<div style="background:#fff;border:2px solid #c49a2b;border-radius:12px;padding:12px;margin-bottom:8px">'
                 + '<div style="font-weight:800;font-size:15px;letter-spacing:.4px;color:#2c1810;margin-bottom:8px">' + esc(tituloPlano(aberto)) + '</div>'
                 + linhasCliente(aberto)
@@ -26367,32 +26388,42 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
                 + linhasCicloClube(aberto, ehAdmin)
                 + '<button data-r8-fn="_cliExcluir" data-r8-arg="' + esc(aberto.id) + '" style="margin-top:10px;padding:6px 10px;background:#fff;color:#b91c1c;border:1px solid #fecaca;border-radius:8px;font-size:12px;cursor:pointer">Excluir</button>'
                 + '</div>';
-        } else if (assinantesGrupo === 'mensal' || assinantesGrupo === 'avista') {
-            var listaGrupo = assinantesGrupo === 'mensal' ? mensal : avista;
-            h += '<button data-r8-fn="_r8AssinantesGrupo" data-r8-arg="" style="margin-bottom:8px;padding:8px 12px;background:#2c1810;color:#f0c674;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer">← Voltar</button>'
-                + '<div style="font-weight:800;font-size:14px;color:#2c1810;margin-bottom:8px">'
-                + (assinantesGrupo === 'mensal' ? 'Plano Mensal — paga mês a mês' : 'Plano Semestral/Anual — à vista')
-                + ' (' + listaGrupo.length + ')</div>';
-            if (!listaGrupo.length) h += '<p style="color:#7a6a5a;font-size:13px">Nenhum assinante neste plano.</p>';
-            // Lista enxuta: somente nome + CPF (+ situação do mês).
-            h += listaGrupo.map(function(c) {
-                return '<button data-r8-fn="_r8AssinanteAbrir" data-r8-arg="' + esc(c.id) + '" style="display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:#fff;border:2px solid #c49a2b;border-radius:12px;padding:12px;margin-bottom:8px;cursor:pointer">'
-                    + '<span style="flex:1;min-width:0"><span style="display:block;font-weight:800;font-size:14px;color:#2c1810;word-break:break-word">' + esc(valorOuTraco(c.nome)) + '</span>'
-                    + '<span style="display:block;font-size:12px;color:#5f6f84;margin-top:2px">CPF: ' + esc(valorOuTraco(c.documento || c.cpf)) + '</span></span>'
-                    + badgeSituacaoMes(c)
-                    + '<span style="color:#8a6414;font-weight:800">›</span></button>';
-            }).join('');
-        } else if (ativos.length) {
-            // Dois cards de entrada, com contagem.
-            var cardEntrada = function(g, titulo, sub, n, cor) {
-                return '<button data-r8-fn="_r8AssinantesGrupo" data-r8-arg="' + g + '" style="flex:1;min-width:140px;background:#fff;border:2px solid #c49a2b;border-radius:12px;padding:16px 12px;cursor:pointer;text-align:center">'
-                    + '<span style="display:block;font-size:26px;font-weight:800;color:' + cor + '">' + n + '</span>'
-                    + '<span style="display:block;font-weight:800;font-size:14px;color:#2c1810;margin-top:4px">' + titulo + '</span>'
-                    + '<span style="display:block;font-size:12px;color:#5f6f84;margin-top:2px">' + sub + '</span></button>';
+        } else if (assinantesGrupo === 'aguardando' || assinantesGrupo === 'expirados' || assinantesGrupo === 'mensal' || assinantesGrupo === 'avista') {
+            var titulos = {
+                aguardando: 'Aguardando pagamento (Pix)',
+                expirados: 'Expirados',
+                mensal: 'Plano Mensal — paga mês a mês',
+                avista: 'Plano Semestral/Anual — à vista'
             };
+            h += btnVoltarMenu
+                + '<div style="font-weight:800;font-size:14px;color:#2c1810;margin-bottom:8px">' + titulos[assinantesGrupo] + '</div>';
+            if (assinantesGrupo === 'aguardando') {
+                if (!aguardando.length && !legados.length) h += '<p style="color:#7a6a5a;font-size:13px">Nenhum pedido aguardando pagamento.</p>';
+                h += aguardando.map(function(c) {
+                    return linhaEnxuta(c.id, c.nome, c.documento || c.cpf, badgeSimples('Aguardando PIX', '#fef3c7', '#92400e'));
+                }).join('');
+                h += legados.map(function(p) {
+                    return linhaEnxuta(p._id, p.nome, p.cpf, badgeSimples('Aguardando PIX', '#fef3c7', '#92400e'));
+                }).join('');
+            } else if (assinantesGrupo === 'expirados') {
+                if (!expirados.length) h += '<p style="color:#7a6a5a;font-size:13px">Nenhum cadastro expirado.</p>';
+                h += expirados.map(function(c) {
+                    return linhaEnxuta(c.id, c.nome, c.documento || c.cpf, badgeSimples('Expirado', '#f3f4f6', '#6b7280'));
+                }).join('');
+            } else {
+                var listaGrupo = assinantesGrupo === 'mensal' ? mensal : avista;
+                if (!listaGrupo.length) h += '<p style="color:#7a6a5a;font-size:13px">Nenhum assinante neste plano.</p>';
+                h += listaGrupo.map(function(c) {
+                    return linhaEnxuta(c.id, c.nome, c.documento || c.cpf, badgeSituacaoMes(c));
+                }).join('');
+            }
+        } else {
+            // Tela inicial: SOMENTE os cards menu, com contagem.
             h += '<div style="display:flex;gap:8px;flex-wrap:wrap">'
-                + cardEntrada('mensal', 'Plano Mensal', 'paga mês a mês (parcelado)', mensal.length, '#7c3aed')
-                + cardEntrada('avista', 'Plano Semestral/Anual', 'pagou à vista', avista.length, '#15803d')
+                + cardMenu('aguardando', 'Aguardando pagamento (Pix)', 'confirmar para ativar', aguardando.length + legados.length, '#d97706')
+                + cardMenu('mensal', 'Plano Mensal', 'paga mês a mês (parcelado)', mensal.length, '#7c3aed')
+                + cardMenu('avista', 'Plano Semestral/Anual', 'pagou à vista', avista.length, '#15803d')
+                + cardMenu('expirados', 'Expirados', '48h sem pagamento do PIX', expirados.length, '#6b7280')
                 + '</div>';
         }
         box.innerHTML = h;
@@ -26512,8 +26543,12 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
     window._r8ConfirmarPagamentoAssinante = function(id) {
         if (!window._r8ExigirAdmin('Confirmar pagamento é restrito a Administradores.')) return;
         var arr = todos();
-        var c = arr.find(function(x) { return x.id === id; });
-        if (!c || (!aguardandoPix(c) && !expiradoPix(c))) { R8.toast.aviso('Assinante não está aguardando pagamento.'); return; }
+        // O id da landing é determinístico pelo CPF: um re-cadastro do
+        // mesmo assinante coexiste com o registro ativo antigo, com o
+        // MESMO id. Procurar só pelo id pegava o ativo primeiro e
+        // disparava "não está aguardando pagamento" no card aguardando.
+        var c = arr.find(function(x) { return x.id === id && (aguardandoPix(x) || expiradoPix(x)); });
+        if (!c) { R8.toast.aviso('Assinante não está aguardando pagamento.'); return; }
         var estavaExpirado = expiradoPix(c);
         var hoje = (c.valorHoje !== undefined && c.valorHoje !== null) ? c.valorHoje : c.total;
         window.confirmarAcao({
@@ -26526,7 +26561,10 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
                 clubeCriarCiclo(c, c.pagamentoConfirmadoEm, true);
                 delete c.expiradoEm;
                 c.ativo = true;
-                dadosERP.clientes = arr;
+                // Mesmo id = mesmo assinante: o cadastro confirmado
+                // substitui o duplicado antigo, sem virar dois ativos.
+                dadosERP.clientes = arr.filter(function(x) { return x === c || x.id !== id; });
+                assinanteAbertoId = null; assinantesGrupo = null;
                 clubeLancamentoFinanceiro(c, c.cicloClube.parcelas[0]);
                 if (typeof registrarAuditoria === 'function')
                     registrarAuditoria('Clientes', 'confirmar_pagamento', 'ASSINANTE — ' + (c.nome || '') + ' (' + id + ')' + (hoje !== undefined && hoje !== null && hoje !== '' ? ' · hoje ' + brl(hoje) : '') + (estavaExpirado ? ' · após expiração de 48h' : ''));
