@@ -28,7 +28,7 @@
     // aparelhos (link, app, qualquer celular/tablet), assim que tiverem
     // internet — sem nenhuma ação do usuário.
     // ══════════════════════════════════════════════════════════════════
-    window.R8_BUILD = '2026-12-27-11';
+    window.R8_BUILD = '2026-12-28-1';
     // Endereço público do sistema (usado nos QR Codes de lote, barril, equipamento e câmara fria). Para trocar de domínio, altere só esta linha.
     window.R8_URL_PUBLICA = 'https://rota8cervejaria.com.br';
     // Data de hoje (AAAA-MM-DD) no horário LOCAL — toISOString() usa UTC e, depois das 21h no Brasil, devolvia amanhã.
@@ -3419,14 +3419,24 @@ window._criarBuscaDropdown = function(cfg) {
         if (!opcoes.length) {
             dd.innerHTML = '<div class="busca-dropdown-vazio">Nenhum resultado</div>';
         } else {
+            // Item 3 v18 (XSS): o valor vai em data-attribute escapado e o
+            // clique é ligado por addEventListener — dado do usuário nunca
+            // entra em string JavaScript nem quebra o atributo.
             dd.innerHTML = opcoes.slice(0,20).map(function(o) {
-                var val = JSON.stringify(o.valor||o.principal);
-                return '<div class="busca-dropdown-item" onmousedown="event.preventDefault();(function(){var el=document.getElementById(\''+cfg.inputId+'\');if(el){el.value='+val+';el.dispatchEvent(new Event(\'input\'));}document.getElementById(\''+cfg.dropdownId+'\').classList.remove(\'aberto\');})();">'
-                    + '<i class="fas ' + (o.icone||'fa-tag') + '"></i>'
+                return '<div class="busca-dropdown-item" data-r8-busca-valor="' + R8.esc(o.valor || o.principal) + '">'
+                    + '<i class="fas ' + R8.esc(o.icone || 'fa-tag') + '"></i>'
                     + '<span class="bdi-principal">' + R8.esc(o.principal) + '</span>'
                     + (o.secundario ? '<span class="bdi-secundario">' + R8.esc(o.secundario) + '</span>' : '')
                     + '</div>';
             }).join('');
+            dd.querySelectorAll('.busca-dropdown-item').forEach(function(item) {
+                item.addEventListener('mousedown', function(ev) {
+                    ev.preventDefault();
+                    input.value = item.getAttribute('data-r8-busca-valor') || '';
+                    input.dispatchEvent(new Event('input'));
+                    dd.classList.remove('aberto');
+                });
+            });
         }
         dd.classList.add('aberto');
     }
@@ -4373,13 +4383,10 @@ window.zerarTodosOsDadosERP = function() {
                     receitasImportadas:[], metas:[], analisesSensoriais:[], medicoesCamara:[],
                     clientes:[], clientes_pendentes:[],
                     financeiro:{ r8c:[], r8v:[], r8f:[], r8_orc:[] },
-                    auditoria:[{
-                        ts: new Date().toISOString(),
-                        usuario: window._r8Operador || ((window.usuarioAtual && usuarioAtual.email) ? usuarioAtual.email : 'offline'),
-                        modulo: 'Sistema', acao: 'zerar',
-                        detalhe: 'Todos os dados zerados (backup JSON baixado antes)'
-                    }]
+                    auditoria:[]
                 };
+                // Item 1 v18: marcador p/ Auditoria antiga não voltar.
+                window._r8MarcarLimpezaAuditoria(novo, 'zerar', 'Todos os dados zerados (backup JSON baixado antes)');
                 var payload = JSON.parse(JSON.stringify(novo));
                 payload._syncVersoes = {}; // etapa 5: versões recomeçam do zero
                 payload._syncTs = Date.now();
@@ -4471,12 +4478,8 @@ window.zerarDadosMantendoCadastrosERP = function() {
                         if (it.loteAtual) it.loteAtual = '';
                     });
                 });
-                novo.auditoria = [{
-                    ts: new Date().toISOString(),
-                    usuario: window._r8Operador || ((window.usuarioAtual && usuarioAtual.email) ? usuarioAtual.email : 'offline'),
-                    modulo: 'Sistema', acao: 'zerar',
-                    detalhe: 'Dados zerados (mantidos: Equipamentos, Água, Embalagens p/ Envase, Clientes)'
-                }];
+                // Item 1 v18: marcador p/ Auditoria antiga não voltar.
+                window._r8MarcarLimpezaAuditoria(novo, 'zerar', 'Dados zerados (mantidos: Equipamentos, Água, Embalagens p/ Envase, Clientes)');
                 var payload = JSON.parse(JSON.stringify(novo));
                 payload._syncVersoes = {}; // etapa 5: versões recomeçam do zero
                 payload._syncTs = Date.now();
@@ -4540,7 +4543,10 @@ window.restaurarAutoBackup = function() {
                 onConfirm: function(){
                     try {
                         var raw = JSON.parse(localStorage.getItem('rota8_autobackup_'+idx));
-                        dadosERP = raw.dados;
+                        dadosERP = window._r8PreencherModulosVazios(raw.dados || {});
+                        // Item 1 v18: módulo ausente no backup é vazio e a
+                        // Auditoria antiga não volta pela união.
+                        window._r8MarcarLimpezaAuditoria(dadosERP, 'restaurar', 'Backup automático restaurado (Auditoria anterior não volta pela sincronização)');
                         // Autocura no momento da restauração — mesma correção aplicada
                         // à importação de Backup JSON: se o backup automático já tinha
                         // itens duplicados, a restauração os limpa agora, antes de
@@ -4613,7 +4619,12 @@ window._r8AvisoSyncExterno = function(fbDados, snapshotAnterior, agora) {
 };
 
 function _r8ModulosAlterados(base, atual) {
-    var chaves = Object.keys(atual || {});
+    // Item 1 v18: união das chaves — módulo que sumiu daqui (esvaziado)
+    // e existia na base também é alteração, senão o servidor manteria o antigo.
+    var _conj = {};
+    Object.keys(base || {}).forEach(function(k){ _conj[k] = 1; });
+    Object.keys(atual || {}).forEach(function(k){ _conj[k] = 1; });
+    var chaves = Object.keys(_conj);
     if (!base) return chaves;
     var alterados = [];
     for (var i = 0; i < chaves.length; i++) {
@@ -4751,6 +4762,66 @@ window._r8SyncMesclarAuditoria = function(a, b, limpaEm) {
     });
     uniao.sort(function(x, y){ return String(y.ts || '').localeCompare(String(x.ts || '')); });
     return uniao.slice(0, 500);
+};
+// ── Item 1 v18 (E1/F2): módulo ausente no servidor vale como VAZIO ──────
+// O Firebase não guarda lista/objeto vazio: módulo esvaziado num aparelho
+// volta AUSENTE do servidor. Antes, carga e listener misturavam
+// {...dadosERP, ...fbDados} e o módulo antigo deste aparelho sobrevivia
+// na memória/cache e era regravado no salvamento seguinte (ressurreição).
+// Agora adotar o servidor parte de módulos vazios e só preenche com o que
+// o servidor tem; do aparelho anterior só sobrevivem (a) os módulos com
+// edição local pendente legítima (modulosPreservar, decididos pelo chamador
+// com a detecção de divergência/conflito de sempre) e (b) a Auditoria, por
+// união com o marcador de limpeza. Chave desconhecida vinda do servidor
+// (módulo de versão mais nova) é preservada; chave só local, não.
+window._r8ModulosDados = (window._r8ColecoesBackup || []).concat(['financeiro']);
+window._r8ModuloVazio = function(k) {
+    return k === 'financeiro' ? { r8c: [], r8v: [], r8f: [], r8_orc: [] } : [];
+};
+window._r8NormalizarFinanceiro = function(fin) {
+    var f = {};
+    if (fin && typeof fin === 'object' && !Array.isArray(fin))
+        Object.keys(fin).forEach(function(k){ f[k] = fin[k]; });
+    ['r8c', 'r8v', 'r8f', 'r8_orc'].forEach(function(k){ if (f[k] === undefined) f[k] = []; });
+    return f;
+};
+window._r8PreencherModulosVazios = function(dados) {
+    if (!dados || typeof dados !== 'object') return dados;
+    window._r8ModulosDados.forEach(function(k) {
+        if (k === 'financeiro') dados.financeiro = window._r8NormalizarFinanceiro(dados.financeiro);
+        else if (dados[k] === undefined) dados[k] = [];
+    });
+    return dados;
+};
+window._r8AdotarDadosServidor = function(fbDados, localAnterior, modulosPreservar) {
+    var fb = fbDados || {}, local = localAnterior || {}, novo = {};
+    window._r8ModulosDados.forEach(function(k) {
+        novo[k] = k === 'financeiro'
+            ? window._r8NormalizarFinanceiro(fb.financeiro)
+            : (fb[k] !== undefined ? fb[k] : []);
+    });
+    Object.keys(fb).forEach(function(k){ if (novo[k] === undefined) novo[k] = fb[k]; });
+    (modulosPreservar || []).forEach(function(k) {
+        if (k !== 'auditoria' && local[k] !== undefined)
+            novo[k] = k === 'financeiro' ? window._r8NormalizarFinanceiro(local.financeiro) : local[k];
+    });
+    var limpaEm = window._r8AuditoriaLimpaEmDe(fb, local);
+    if (limpaEm) novo._auditoriaLimpaEm = limpaEm; else delete novo._auditoriaLimpaEm;
+    novo.auditoria = window._r8SyncMesclarAuditoria(fb.auditoria, local.auditoria, limpaEm);
+    return novo;
+};
+// Zerar/restaurar (item 1 v18): grava o marcador de limpeza 1 ms antes do
+// registro novo, para a Auditoria antiga de outro aparelho/cache não
+// voltar pela união — só o registro desta ação (e os seguintes) ficam.
+window._r8MarcarLimpezaAuditoria = function(dados, acao, detalhe) {
+    var agora = Date.now();
+    dados._auditoriaLimpaEm = new Date(agora - 1).toISOString();
+    dados.auditoria = [{
+        ts: new Date(agora).toISOString(),
+        usuario: window._r8SyncAutor(),
+        modulo: 'Sistema', acao: acao, detalhe: detalhe
+    }];
+    return dados;
 };
 // Sobe a versão dos módulos gravados (a partir da versão do servidor).
 window._r8SyncAplicarVersoes = function(payload, modulos, autor, ts) {
@@ -4985,7 +5056,14 @@ function salvarDadosFirebase(aoConcluir, _ehRetentativa) {
         var aplicados = modulosAlterados.filter(function(k){
             return manterMinha || nomesConflito.indexOf(k) === -1;
         });
-        aplicados.forEach(function(k){ payload[k] = dadosLimpos[k]; });
+        aplicados.forEach(function(k){
+            // Item 1 v18: módulo esvaziado/apagado aqui grava vazio (o
+            // Firebase some com ele no servidor), nunca undefined.
+            if (dadosLimpos[k] === undefined) {
+                if (window._r8ModulosDados.indexOf(k) !== -1) payload[k] = window._r8ModuloVazio(k);
+                else delete payload[k];
+            } else payload[k] = dadosLimpos[k];
+        });
         // Auditoria é log de todos os aparelhos: união, nunca sobrescrita.
         // Correção 2026-12-26: mesclar SEMPRE. Antes a condição exigia
         // 'auditoria' em modulosAlterados, mas _r8ModulosAlterados exclui
@@ -5026,7 +5104,7 @@ function salvarDadosFirebase(aoConcluir, _ehRetentativa) {
                     payload.auditoria = _audUnida;
                     // Adota o resultado mesclado — inclusive módulos que outro
                     // aparelho tenha salvado nesse meio-tempo.
-                    dadosERP = payload;
+                    dadosERP = window._r8PreencherModulosVazios(payload); // item 1 v18: módulo ausente no payload é vazio, não o antigo
                     if (_audExtra) window._r8SyncRepetir = true; // regrava 1x ao concluir, sem loop
                     try { localStorage.setItem('rota8_dados', JSON.stringify(dadosERP)); } catch(e){ R8.log.umaVezSessao('cache:gravar-local', e); }
                     mostrarSync('sync-ok', '✓ Sincronizado');
@@ -5408,18 +5486,15 @@ function _ativarSincronizacaoTempoReal() {
             var snapshotAnterior = window._r8UltimoSnapshotServidor;
             var localAnterior = dadosERP;
             var _avisarExterno = window._r8AvisoSyncExterno(fbDados, snapshotAnterior);
-            dadosERP = { ...dadosERP, ...fbDados };
+            // Item 1 v18: ausente no servidor = vazio (sem ressurreição);
+            // só módulo pendente legítimo e a Auditoria (união) sobrevivem
+            // do estado local anterior.
+            dadosERP = window._r8AdotarDadosServidor(fbDados, localAnterior, pendentes);
             var snapshotNovo = JSON.parse(JSON.stringify(fbDados));
             pendentes.forEach(function(k) {
-                dadosERP[k] = localAnterior[k];
                 if (snapshotAnterior && snapshotAnterior[k] !== undefined) snapshotNovo[k] = snapshotAnterior[k];
                 else delete snapshotNovo[k];
             });
-            // Auditoria: união SEMPRE (não só com pendentes) — o eco da
-            // própria gravação anterior chegava sem a entrada recém-
-            // registrada e a apagava da memória/cache (2026-12-27).
-            dadosERP._auditoriaLimpaEm = window._r8AuditoriaLimpaEmDe(fbDados, localAnterior) || undefined;
-            dadosERP.auditoria = window._r8SyncMesclarAuditoria(fbDados.auditoria, localAnterior.auditoria, dadosERP._auditoriaLimpaEm);
             window._r8UltimoSnapshotServidor = snapshotNovo;
             if (!pendentes.length && window._r8SaudeRegistrarSyncOk) window._r8SaudeRegistrarSyncOk();
             try { localStorage.setItem('rota8_dados', JSON.stringify(dadosERP)); } catch(e){ R8.log.umaVezSessao('cache:gravar-local', e); }
@@ -5552,19 +5627,13 @@ function carregarDadosFirebase() {
                         divergentes = window._r8SyncModulosDivergentes(localFallback, fbDados)
                             .filter(function(k){ return !marcadosCarga.length || marcadosCarga.indexOf(k) !== -1; });
                     }
-                    dadosERP = { ...dadosERP, ...fbDados };
-                    divergentes.forEach(function(k){ dadosERP[k] = localFallback[k]; });
-                    // Auditoria: união sempre, p/ entrada local ainda não
-                    // gravada não sumir na carga (2026-12-27).
-                    if (localFallback) {
-                        dadosERP._auditoriaLimpaEm = window._r8AuditoriaLimpaEmDe(fbDados, localFallback) || undefined;
-                        dadosERP.auditoria = window._r8SyncMesclarAuditoria(fbDados.auditoria, localFallback.auditoria, dadosERP._auditoriaLimpaEm);
-                    } else {
-                        // Aparelho novo, sem cache: a Auditoria é a do servidor,
-                        // normalizada e filtrada pelo marcador de limpeza.
-                        dadosERP._auditoriaLimpaEm = window._r8AuditoriaLimpaEmDe(fbDados, null) || undefined;
-                        dadosERP.auditoria = window._r8SyncMesclarAuditoria(fbDados.auditoria, [], dadosERP._auditoriaLimpaEm);
-                    }
+                    // Item 1 v18: ausente no servidor = vazio também na
+                    // carga (cache antigo não ressuscita módulo esvaziado
+                    // em outro aparelho); divergente pendente legítimo é
+                    // preservado e a Auditoria entra por união c/ marcador.
+                    // Aparelho novo (sem cache): só o servidor, módulos
+                    // ausentes nascem vazios — carga inicial intacta.
+                    dadosERP = window._r8AdotarDadosServidor(fbDados, localFallback, divergentes);
                     window._r8UltimoSnapshotServidor = JSON.parse(JSON.stringify(fbDados));
                     window._r8RegistrarMeuSyncTs(fbDados._syncTs || Date.now());
                     try {
@@ -5581,7 +5650,7 @@ function carregarDadosFirebase() {
                                 autorServidor: null,
                                 aoManterMinha: function(){ salvarDadosFirebase(); },
                                 aoUsarServidor: function(){
-                                    dadosERP = { ...dadosERP, ..._fbConflito };
+                                    dadosERP = window._r8AdotarDadosServidor(_fbConflito, dadosERP); // item 1 v18
                                     window._r8UltimoSnapshotServidor = JSON.parse(JSON.stringify(_fbConflito));
                                     try { localStorage.setItem('rota8_dados', JSON.stringify(dadosERP)); } catch(e) { R8.log.umaVezSessao('cache:gravar-local', e); }
                                     _r8SyncLimparPendente();
@@ -5594,7 +5663,7 @@ function carregarDadosFirebase() {
                 } else if (localFallback) {
                     // Firebase vazio (primeiro uso deste sistema) — sobe o
                     // que existe neste aparelho para virar a base de todos.
-                    dadosERP = { ...dadosERP, ...localFallback };
+                    dadosERP = window._r8AdotarDadosServidor(localFallback, null);
                     // Pela fila normal (2026-12-27): gravação direta aqui
                     // furava fila/versões/Auditoria e, falhando, não marcava
                     // pendente nem reagendava.
@@ -6988,7 +7057,7 @@ function carregarERPSistema() {
       '<div style="font-size:15px;font-weight:800;color:#c49a2b;margin-bottom:2px">ROTA 8 ERP</div>',
       '<div style="font-size:10px;color:#6b5b4e" id="erpDrawerEmail"></div>',
       '<div style="font-size:11px;color:#c49a2b;margin-top:3px;cursor:pointer" onclick="window._r8PedirOperador()" title="Clique para alterar quem está operando">',
-        '<i class="fas fa-user-check" style="margin-right:4px"></i>Operando como: <strong id="r8BadgeOperador">'+(window._r8Operador||'—')+'</strong>',
+        '<i class="fas fa-user-check" style="margin-right:4px"></i>Operando como: <strong id="r8BadgeOperador">'+R8.esc(window._r8Operador||'—')+'</strong>',
       '</div>',
     '</div>',
 
@@ -14283,12 +14352,13 @@ function popularSelectLotesDisponveis(selectId,estiloInputId){
         var chaveEmb = p.embalagemCodigo || p.tipoEmbalagem || '';
         var chave = p.lote + '|' + chaveEmb;
         var saldoLote = saldoPorLote[p.lote]||0;
+        // Item 3 v18 (XSS): código/descrição da embalagem escapados.
         var rotuloEmb = p.embalagemCodigo
-            ? ' · ' + (p.tipoEmbalagem||'Barril') + ' [' + p.embalagemCodigo + ']' + (p.embalagemDescricao?' — '+p.embalagemDescricao:'')
-            : (p.tipoEmbalagem ? ' · ' + p.tipoEmbalagem : '');
+            ? ' · ' + esc(p.tipoEmbalagem||'Barril') + ' [' + esc(p.embalagemCodigo) + ']' + (p.embalagemDescricao?' — '+esc(p.embalagemDescricao):'')
+            : (p.tipoEmbalagem ? ' · ' + esc(p.tipoEmbalagem) : '');
         var _vv = window._r8ValidadeProduto(p);
         var _idade = _vv ? ' · envasado há '+_vv.dias+' d'+(_vv.estado==='vencido'?' (VENCIDO)':(_vv.estado==='vencendo'?' (vence em '+_vv.restantes+' d)':'')) : '';
-        s.innerHTML+='<option value="'+chave+'" data-estilo="'+esc(p.estilo)+'" data-quantidade="'+saldoLote+'">'+(_ix===0&&lotes.length>1&&_vv?'⭐ Mais antigo: ':'')+esc(p.lote)+rotuloEmb+' — '+esc(p.estilo)+' ('+saldoLote.toFixed(1)+'L disponível no lote)'+_idade+'</option>';
+        s.innerHTML+='<option value="'+esc(chave)+'" data-estilo="'+esc(p.estilo)+'" data-quantidade="'+saldoLote+'">'+(_ix===0&&lotes.length>1&&_vv?'⭐ Mais antigo: ':'')+esc(p.lote)+rotuloEmb+' — '+esc(p.estilo)+' ('+saldoLote.toFixed(1)+'L disponível no lote)'+_idade+'</option>';
     });
     if(estiloInputId){s.onchange=function(){let opt=this.options[this.selectedIndex];let estilo=opt?.getAttribute('data-estilo')||'';let el=document.getElementById(estiloInputId);if(el)el.value=estilo;};}
 }
@@ -15652,7 +15722,10 @@ window.importarBackupJSON=function(){
                 // Backup de segurança do estado atual, baixado antes de substituir.
                 if (!window._r8BaixarBackupSeguranca('backup_seguranca_antes_restaurar_' + obterData() + '.json', dadosERP)) return; // sem cópia, não substitui
                 var _estruturaPadraoBackup={estilos:[],aguas:[],equipamentos:[],insumos:[],sais:[],barris:[],produtosLimpeza:[],fichasTecnicas:[],sanitizacoes:[],envases:[],produtosAcabados:[],movimentacoesEstoque:[],pasteurizacoes:[],vendasPDV:[],vendasTaps:[],receitasImportadas:[],auditoria:[],metas:[],analisesSensoriais:[],medicoesCamara:[]};
-                dadosERP={..._estruturaPadraoBackup,...dados};
+                dadosERP=window._r8PreencherModulosVazios({..._estruturaPadraoBackup,...dados});
+                // Item 1 v18: módulo ausente no arquivo é vazio (não o
+                // atual) e a Auditoria antiga não volta pela união.
+                window._r8MarcarLimpezaAuditoria(dadosERP, 'restaurar', 'Backup JSON restaurado (Auditoria anterior não volta pela sincronização)');
                 if (typeof window._dedupCadastrosPorCodigo === 'function') window._dedupCadastrosPorCodigo();
                 salvarDadosFirebase();R8.toast.ok('Backup restaurado com sucesso!');
                 setTimeout(function(){ location.reload(); }, 1500);
@@ -16313,6 +16386,9 @@ window._r8RestaurarBackup = function() {
                 _db.ref('erp/rota8cervejaria/backups_restauracao/' + Date.now()).set({ geradoEm: Date.now(), dados: atual })
                     .then(function() {
                         var dados = JSON.parse(JSON.stringify(v[data].dados || {}));
+                        window._r8PreencherModulosVazios(dados);
+                        // Item 1 v18: marcador p/ Auditoria antiga não voltar.
+                        window._r8MarcarLimpezaAuditoria(dados, 'restaurar', 'Backup diário de ' + data + ' restaurado (Auditoria anterior não volta pela sincronização)');
                         dados._syncTs = Date.now();
                         return _db.ref('erp/rota8cervejaria/dados').set(dados).then(function() { return dados; });
                     })
@@ -17310,7 +17386,7 @@ function _pubHeader(titulo, onVoltar) {
         + '<div class="pub-topbar-brand" onclick="mostrarLandingPage()">'
         +   '<img class="pub-topbar-logo" src="'+R8_LOGO_FULL+'" alt="Rota 8">'
         +   '<span>Rota 8</span>'
-        +   '<div><div class="pub-topbar-sub">'+titulo+'</div></div>'
+        +   '<div><div class="pub-topbar-sub">'+R8.esc(titulo)+'</div></div>'
         + '</div>'
         + '</div>';
 }
@@ -17371,10 +17447,10 @@ function _pubCardHistoricoMovimentacoes(movs) {
             return '<div class="pub-mov-card">'
                 +   '<div class="pub-mov-destino"><i class="fas fa-map-marker-alt"></i> ' + R8.esc(m.destino || '—') + '</div>'
                 +   '<div class="pub-mov-datas">'
-                +     '<span><strong>Data Saída:</strong> ' + (formatarData(m.dataSaida) || m.dataSaida || '—') + '</span>'
-                +     '<span><strong>Data Retorno:</strong> ' + (m.dataRetorno ? (formatarData(m.dataRetorno) || m.dataRetorno) : 'Aguardando Retorno') + '</span>'
+                +     '<span><strong>Data Saída:</strong> ' + R8.esc(formatarData(m.dataSaida) || m.dataSaida || '—') + '</span>'
+                +     '<span><strong>Data Retorno:</strong> ' + (m.dataRetorno ? R8.esc(formatarData(m.dataRetorno) || m.dataRetorno) : 'Aguardando Retorno') + '</span>'
                 +   '</div>'
-                +   (m.vol ? '<div class="pub-mov-vol">' + m.vol + ' L</div>' : '')
+                +   (m.vol ? '<div class="pub-mov-vol">' + R8.esc(m.vol) + ' L</div>' : '')
                 +   (m.obs ? '<div class="pub-mov-obs">' + R8.esc(m.obs) + '</div>' : '')
                 + '</div>';
         }).join('')
@@ -17510,7 +17586,7 @@ function _pubCardFichaTanque(ficha) {
         corpo = '<div class="pub-mov-card" style="box-shadow:none;border:none;background:transparent;padding:0">'
             +   '<div class="pub-mov-destino-tanque"><i class="fas fa-file-lines"></i> Lote ' + R8.esc(ficha.lote || '—') + ' — ' + R8.esc(ficha.estilo || '—') + '</div>'
             +   '<div class="pub-mov-datas">'
-            +     '<span><strong>Início:</strong> ' + (formatarData(ficha.dataProducao) || ficha.dataProducao || '—') + '</span>'
+            +     '<span><strong>Início:</strong> ' + R8.esc(formatarData(ficha.dataProducao) || ficha.dataProducao || '—') + '</span>'
             +     '<span><strong>Etapa:</strong> ' + R8.esc(ETAPAS[ficha.statusLote] || ficha.statusLote || '—') + '</span>'
             +   '</div>'
             +   '<a href="#" onclick="event.preventDefault();window._pubAbrirPDFFichaTanque();" class="pub-link-acesso-tanque"><i class="fas fa-file-pdf"></i> Ver Ficha Técnica de Produção</a>'
@@ -17803,7 +17879,7 @@ window.renderizarTeleLote = function(container, lote) {
 
     function _renderComFicha(f, _debug) {
         if(!f) {
-            container.innerHTML='<div style="min-height:60vh;padding:60px 24px;text-align:center;background:var(--bege)"><p style="font-size:20px;color:#2c1810;font-weight:700;margin-bottom:8px">Lote não encontrado</p><p style="color:#7a6a5a;font-style:italic">Lote: '+lote+'</p><button class="pub-back-btn" style="margin:20px auto;border-color:#c49a2b;color:#a47e1f" onclick="window._qrModoAtivo=false;mostrarLandingPage()"><i class="fas fa-arrow-left"></i> Voltar</button></div>';
+            container.innerHTML='<div style="min-height:60vh;padding:60px 24px;text-align:center;background:var(--bege)"><p style="font-size:20px;color:#2c1810;font-weight:700;margin-bottom:8px">Lote não encontrado</p><p style="color:#7a6a5a;font-style:italic">Lote: '+esc(lote)+'</p><button class="pub-back-btn" style="margin:20px auto;border-color:#c49a2b;color:#a47e1f" onclick="window._qrModoAtivo=false;mostrarLandingPage()"><i class="fas fa-arrow-left"></i> Voltar</button></div>';
             return;
         }
         // ── continua a renderização ──
@@ -17949,7 +18025,7 @@ window._r8MontarLocalizacaoLote = function(f) {
 
     var barrisHTML = linhas.map(function(b){
         return '<div class="pub-barril-row-full">'
-            + '<div class="pub-barril-row"><span class="pub-barril-row-codigo">' + (b.codigo ? '🛢️ ' + b.codigo : '📦 ' + b.tipo) + '</span><span class="pub-barril-row-tipo">' + (b.codigo ? b.tipo : '') + '</span><span class="pub-barril-row-vol">' + b.vol.toFixed(1) + ' L</span></div>'
+            + '<div class="pub-barril-row"><span class="pub-barril-row-codigo">' + (b.codigo ? '🛢️ ' + esc(b.codigo) : '📦 ' + esc(b.tipo)) + '</span><span class="pub-barril-row-tipo">' + (b.codigo ? esc(b.tipo) : '') + '</span><span class="pub-barril-row-vol">' + b.vol.toFixed(1) + ' L</span></div>'
             + '<div class="pub-barril-row-destino">📍 Destino: ' + esc(b.destino) + '</div>'
             + '</div>';
     }).join('');
@@ -17959,7 +18035,7 @@ window._r8MontarLocalizacaoLote = function(f) {
         + '<div class="pub-loc-grid">'
         +   '<div class="pub-loc-card">'
         +     '<div class="pub-loc-titulo"><i class="fas fa-calendar-alt"></i> Data de Produção</div>'
-        +     '<div class="pub-loc-valor pub-loc-valor-sm">' + (f.dataProducao || '—') + '</div>'
+        +     '<div class="pub-loc-valor pub-loc-valor-sm">' + esc(f.dataProducao || '—') + '</div>'
         +   '</div>'
         +   '<div class="pub-loc-card">'
         +     '<div class="pub-loc-titulo"><i class="fas fa-industry"></i> Volume</div>'
@@ -17967,11 +18043,11 @@ window._r8MontarLocalizacaoLote = function(f) {
         +   '</div>'
         +   '<div class="pub-loc-card">'
         +     '<div class="pub-loc-titulo"><i class="fas fa-flask"></i> Código do Tanque</div>'
-        +     '<div class="pub-loc-valor pub-loc-valor-sm">' + (tanqueCodigo || '—') + '</div>'
+        +     '<div class="pub-loc-valor pub-loc-valor-sm">' + esc(tanqueCodigo || '—') + '</div>'
         +   '</div>'
         +   '<div class="pub-loc-card">'
         +     '<div class="pub-loc-titulo"><i class="fas fa-calendar-check"></i> Data Início Envase</div>'
-        +     '<div class="pub-loc-valor pub-loc-valor-sm">' + (dataInicioEnvase || '—') + '</div>'
+        +     '<div class="pub-loc-valor pub-loc-valor-sm">' + esc(dataInicioEnvase || '—') + '</div>'
         +   '</div>'
         +   '<div class="pub-loc-card" style="grid-column:1/-1">'
         +     '<div class="pub-loc-titulo"><i class="fas fa-tasks"></i> Status do Envase</div>'
@@ -17979,11 +18055,11 @@ window._r8MontarLocalizacaoLote = function(f) {
         +   '</div>'
         +   '<div class="pub-loc-card">'
         +     '<div class="pub-loc-titulo"><i class="fas fa-percent"></i> ABV</div>'
-        +     '<div class="pub-loc-valor">' + abv + (abv !== '—' ? '%' : '') + '</div>'
+        +     '<div class="pub-loc-valor">' + esc(abv) + (abv !== '—' ? '%' : '') + '</div>'
         +   '</div>'
         +   '<div class="pub-loc-card">'
         +     '<div class="pub-loc-titulo"><i class="fas fa-wine-bottle"></i> IBU</div>'
-        +     '<div class="pub-loc-valor">' + ibu + '</div>'
+        +     '<div class="pub-loc-valor">' + esc(ibu) + '</div>'
         +   '</div>'
         + '</div>'
         + '<div class="pub-loc-card" style="margin-top:14px">'
@@ -18010,7 +18086,7 @@ window.mostrarLocalizacaoLotePub = function(lote) {
             c.innerHTML = '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;gap:16px;background:#1a0f08;padding:32px;text-align:center">'
                 + '<i class="fas fa-search" style="font-size:48px;color:#c49a2b"></i>'
                 + '<p style="font-family:Montserrat,sans-serif;font-size:20px;color:#fff;font-weight:700">Lote não encontrado</p>'
-                + '<p style="font-family:Montserrat,sans-serif;font-size:14px;color:#64748b;font-style:italic">Lote: ' + lote + '</p>'
+                + '<p style="font-family:Montserrat,sans-serif;font-size:14px;color:#64748b;font-style:italic">Lote: ' + esc(lote) + '</p>'
                 + '<button onclick="window._qrModoAtivo=false;mostrarLandingPage()" style="margin-top:12px;padding:12px 28px;background:#c49a2b;color:#1a0f08;border:none;border-radius:10px;font-family:Montserrat,sans-serif;font-weight:700;font-size:14px;cursor:pointer;letter-spacing:1px">← Voltar ao Site</button>'
                 + '</div>';
             return;
@@ -18021,7 +18097,7 @@ window.mostrarLocalizacaoLotePub = function(lote) {
             + '<div class="pub-hero">'
             +   '<p class="pub-hero-tag">Rastreabilidade — Onde está este lote</p>'
             +   '<div class="pub-hero-lote">' + esc(f.lote) + '</div>'
-            +   '<div class="pub-hero-estilo">' + (f.estilo || '') + '</div>'
+            +   '<div class="pub-hero-estilo">' + esc(f.estilo || '') + '</div>'
             + '</div>'
             + '<div class="pub-body">'
             +   window._r8MontarLocalizacaoLote(f)
@@ -18288,7 +18364,7 @@ window.mostrarDestinoBarrilPub = function(codigo) {
             c.innerHTML = '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;gap:16px;background:var(--bege);padding:32px;text-align:center">'
                 + '<i class="fas fa-beer-mug-empty" style="font-size:48px;color:#c49a2b"></i>'
                 + '<p style="font-family:Montserrat,sans-serif;font-size:20px;color:#2c1810;font-weight:700">Barril sem movimentação registrada</p>'
-                + '<p style="font-family:Montserrat,sans-serif;font-size:14px;color:#7a6a5a;font-style:italic">Código: ' + codigo + '</p>'
+                + '<p style="font-family:Montserrat,sans-serif;font-size:14px;color:#64748b;font-style:italic">Código: ' + R8.esc(codigo) + '</p>'
                 + '<button onclick="window._qrModoAtivo=false;mostrarLandingPage()" style="margin-top:12px;padding:12px 28px;background:#c49a2b;color:#fff;border:none;border-radius:10px;font-family:Montserrat,sans-serif;font-weight:700;font-size:14px;cursor:pointer;letter-spacing:1px">← Voltar ao Site</button>'
                 + '</div>';
             return;
@@ -18385,19 +18461,19 @@ window.mostrarDestinoVendaPub = function(id) {
             + _pubHeader('Destino da Venda/Transferência', 'window._qrModoAtivo=false;mostrarLandingPage()')
             + '<div class="pub-hero">'
             +   '<p class="pub-hero-tag">Rastreabilidade — Venda/Transferência</p>'
-            +   '<div class="pub-hero-lote">' + (v.lote || '—') + '</div>'
-            +   '<div class="pub-hero-estilo">' + (f ? f.estilo : (v.estilo || '')) + '</div>'
-            +   (f && f.dataProducao ? '<div class="pub-hero-sub">Produzido em ' + f.dataProducao + '</div>' : '')
+            +   '<div class="pub-hero-lote">' + R8.esc(v.lote || '—') + '</div>'
+            +   '<div class="pub-hero-estilo">' + R8.esc(f ? f.estilo : (v.estilo || '')) + '</div>'
+            +   (f && f.dataProducao ? '<div class="pub-hero-sub">Produzido em ' + R8.esc(f.dataProducao) + '</div>' : '')
             + '</div>'
             + '<div class="pub-body">'
             +   '<h2 class="pub-group-title"><i class="fas fa-route"></i> Destino</h2>'
             +   '<div class="pub-mov-card">'
             +     '<div class="pub-mov-destino"><i class="fas fa-map-marker-alt"></i> ' + R8.esc(destino) + '</div>'
             +     '<div class="pub-mov-datas">'
-            +       '<span><strong>Saída:</strong> ' + (formatarData(v.data) || v.data || '—') + '</span>'
-            +       '<span><strong>Retorno:</strong> ' + (v.dataRetorno ? (formatarData(v.dataRetorno) || v.dataRetorno) : 'Em aberto') + '</span>'
+            +       '<span><strong>Saída:</strong> ' + R8.esc(formatarData(v.data) || v.data || '—') + '</span>'
+            +       '<span><strong>Retorno:</strong> ' + (v.dataRetorno ? R8.esc(formatarData(v.dataRetorno) || v.dataRetorno) : 'Em aberto') + '</span>'
             +     '</div>'
-            +     '<div class="pub-mov-vol">' + (v.quantidade || '—') + ' L</div>'
+            +     '<div class="pub-mov-vol">' + R8.esc(v.quantidade || '—') + ' L</div>'
             +     (v.tipoEmbalagem ? '<div class="pub-mov-obs">📦 ' + R8.esc(v.tipoEmbalagem) + '</div>' : '')
             +     (v.observacoes ? '<div class="pub-mov-obs">' + R8.esc(v.observacoes) + '</div>' : '')
             +   '</div>'
@@ -18435,7 +18511,7 @@ function _renderizarConteudoLote(container, f) {
         ? '<div style="overflow-x:auto"><table class="pub-table"><thead><tr><th>Código</th><th>Descrição</th><th>Qtd.</th><th>Fornecedor</th><th>Prod/Fab</th><th>Lote Insumo</th><th>Validade</th></tr></thead><tbody>'
             + insumos.map(function(i){
                 var cad = i.origemRegistrada ? i : (window._r8LotesDoCodigo(i.codigo).length > 1 ? null : (dadosERP.insumos||[]).find(function(x){ return x.codigo === i.codigo; }));
-                return '<tr><td>'+esc(i.codigo)+'</td><td>'+esc(i.descricao)+'</td><td>'+i.quantidade+(i.unidade?' '+esc(i.unidade):'')+'</td><td>'+(cad&&cad.fornecedor?esc(cad.fornecedor):'—')+'</td><td>'+(cad&&(cad.produtor||cad.fabricante)?esc(cad.produtor||cad.fabricante):'—')+'</td><td>'+(cad&&cad.lote?esc(cad.lote):'—')+'</td><td>'+(cad&&cad.validade?formatarData(cad.validade):'—')+'</td></tr>';
+                return '<tr><td>'+esc(i.codigo)+'</td><td>'+esc(i.descricao)+'</td><td>'+esc(i.quantidade)+(i.unidade?' '+esc(i.unidade):'')+'</td><td>'+(cad&&cad.fornecedor?esc(cad.fornecedor):'—')+'</td><td>'+(cad&&(cad.produtor||cad.fabricante)?esc(cad.produtor||cad.fabricante):'—')+'</td><td>'+(cad&&cad.lote?esc(cad.lote):'—')+'</td><td>'+(cad&&cad.validade?esc(formatarData(cad.validade)):'—')+'</td></tr>';
             }).join('')
             + '</tbody></table></div>'
         : '<p style="color:#94a3b8;font-style:italic;text-align:center">Nenhum insumo registrado</p>';
@@ -18444,7 +18520,7 @@ function _renderizarConteudoLote(container, f) {
     var mostura = f.mostura || f.etapasMostura || [];
     var mosturaHTML = mostura.length
         ? '<table class="pub-table"><thead><tr><th>Etapa</th><th>Temperatura</th><th>Tempo</th></tr></thead><tbody>'
-            + mostura.map(function(m){ var _t = m.temperatura || m.tempAlvo; return '<tr><td>'+(m.nome||m.tipo||'—')+'</td><td>'+(_t ? _t+'°C' : '—')+'</td><td>'+(m.tempo ? m.tempo+' min' : '—')+'</td></tr>'; }).join('')
+            + mostura.map(function(m){ var _t = m.temperatura || m.tempAlvo; return '<tr><td>'+esc(m.nome||m.tipo||'—')+'</td><td>'+(_t ? esc(_t)+'°C' : '—')+'</td><td>'+(m.tempo ? esc(m.tempo)+' min' : '—')+'</td></tr>'; }).join('')
             + '</tbody></table>'
         : '<p style="color:#94a3b8;font-style:italic;text-align:center">Não registrada</p>';
 
@@ -18456,7 +18532,7 @@ function _renderizarConteudoLote(container, f) {
     (f.purgasRegistros||[]).forEach(function(p){ linhaTempo.push(['Purga', formatarData(p.data)||'—', (p.volume||'—')+' L', p.obs||'—']); });
     var linhaTempoHTML = linhaTempo.length
         ? '<div style="overflow-x:auto"><table class="pub-table"><thead><tr><th>Etapa</th><th>Data/Ref.</th><th>Valor 1</th><th>Valor 2</th></tr></thead><tbody>'
-            + linhaTempo.map(function(l){ return '<tr><td>'+l[0]+'</td><td>'+l[1]+'</td><td>'+l[2]+'</td><td>'+l[3]+'</td></tr>'; }).join('')
+            + linhaTempo.map(function(l){ return '<tr><td>'+esc(l[0])+'</td><td>'+esc(l[1])+'</td><td>'+esc(l[2])+'</td><td>'+esc(l[3])+'</td></tr>'; }).join('')
             + '</tbody></table></div>'
         : '<p style="color:#94a3b8;font-style:italic;text-align:center">Nenhuma etapa registrada</p>';
 
@@ -18464,7 +18540,7 @@ function _renderizarConteudoLote(container, f) {
     var envases = f.envases || [];
     var envaseHTML = envases.length
         ? '<div style="overflow-x:auto"><table class="pub-table"><thead><tr><th>Data</th><th>Tipo</th><th>Qtd.</th><th>Vol. Unit.</th><th>Vol. Total</th></tr></thead><tbody>'
-            + envases.map(function(e){ return '<tr><td>'+(formatarData(e.data)||'—')+'</td><td>'+(e.tipo||'—')+'</td><td>'+(e.quantidade||'—')+'</td><td>'+(e.volumeUnitario||'—')+' L</td><td>'+(e.volume||'—')+' L</td></tr>'; }).join('')
+            + envases.map(function(e){ return '<tr><td>'+esc(formatarData(e.data)||'—')+'</td><td>'+esc(e.tipo||'—')+'</td><td>'+esc(e.quantidade||'—')+'</td><td>'+esc(e.volumeUnitario||'—')+' L</td><td>'+esc(e.volume||'—')+' L</td></tr>'; }).join('')
             + '</tbody></table></div>'
         : '<p style="color:#94a3b8;font-style:italic;text-align:center">Nenhum envase registrado</p>';
 
@@ -18496,10 +18572,10 @@ function _renderizarConteudoLote(container, f) {
         +   '<div class="pub-hero-estilo">'+esc(f.estilo)+'</div>'
         +   '<div class="pub-hero-divider"></div>'
         +   '<div class="pub-hero-meta">'
-        +     '<div class="pub-meta-item"><span class="pub-meta-label">Data</span><span class="pub-meta-value">'+(f.dataProducao||'—')+'</span></div>'
-        +     '<div class="pub-meta-item"><span class="pub-meta-label">Volume</span><span class="pub-meta-value">'+(f.volume||'—')+'L</span></div>'
-        +     '<div class="pub-meta-item"><span class="pub-meta-label">ABV</span><span class="pub-meta-value">'+(f.abv_real||f.abv||'—')+'</span></div>'
-        +     '<div class="pub-meta-item"><span class="pub-meta-label">IBU</span><span class="pub-meta-value">'+(f.ibu_real||f.ibu||'—')+'</span></div>'
+        +     '<div class="pub-meta-item"><span class="pub-meta-label">Data</span><span class="pub-meta-value">'+esc(f.dataProducao||'—')+'</span></div>'
+        +     '<div class="pub-meta-item"><span class="pub-meta-label">Volume</span><span class="pub-meta-value">'+esc(f.volume||'—')+'L</span></div>'
+        +     '<div class="pub-meta-item"><span class="pub-meta-label">ABV</span><span class="pub-meta-value">'+esc(f.abv_real||f.abv||'—')+'</span></div>'
+        +     '<div class="pub-meta-item"><span class="pub-meta-label">IBU</span><span class="pub-meta-value">'+esc(f.ibu_real||f.ibu||'—')+'</span></div>'
         +   '</div>'
         + '</div>'
         + '<div class="pub-body">'
@@ -18509,11 +18585,11 @@ function _renderizarConteudoLote(container, f) {
         +   '<div class="pub-section"><h3 class="pub-sec-title"><i class="fas fa-clock-rotate-left"></i> Linha do Tempo de Produção</h3><div class="pub-card">'+linhaTempoHTML+'</div></div>'
         +   '<div class="pub-section"><h3 class="pub-sec-title"><i class="fas fa-wine-bottle"></i> Envase</h3><div class="pub-card">'+envaseHTML+'</div></div>'
         +   '<h2 class="pub-group-title"><i class="fas fa-beer-mug-empty"></i> Produto</h2>'
-        +   ((f.caracteristicasPersonalizadas&&f.caracteristicasPersonalizadas.trim()) ? '<div class="pub-section"><h3 class="pub-sec-title"><i class="fas fa-wine-glass-alt"></i> Perfil Sensorial</h3><div class="pub-card"><p class="pub-sensorial">'+f.caracteristicasPersonalizadas.trim()+'</p></div></div>' : (estiloInfo ? '<div class="pub-section"><h3 class="pub-sec-title"><i class="fas fa-wine-glass-alt"></i> Perfil Sensorial</h3><div class="pub-card"><p class="pub-sensorial">'+estiloInfo.sensorial+'</p><p style="text-align:center;margin-top:10px;font-size:13px;color:#94a3b8;font-style:italic">✦ '+estiloInfo.origem+' · ABV: '+estiloInfo.abv+'</p></div></div>' : ''))
+        +   ((f.caracteristicasPersonalizadas&&f.caracteristicasPersonalizadas.trim()) ? '<div class="pub-section"><h3 class="pub-sec-title"><i class="fas fa-wine-glass-alt"></i> Perfil Sensorial</h3><div class="pub-card"><p class="pub-sensorial">'+esc(f.caracteristicasPersonalizadas.trim())+'</p></div></div>' : (estiloInfo ? '<div class="pub-section"><h3 class="pub-sec-title"><i class="fas fa-wine-glass-alt"></i> Perfil Sensorial</h3><div class="pub-card"><p class="pub-sensorial">'+esc(estiloInfo.sensorial)+'</p><p style="text-align:center;margin-top:10px;font-size:13px;color:#94a3b8;font-style:italic">✦ '+esc(estiloInfo.origem)+' · ABV: '+esc(estiloInfo.abv)+'</p></div></div>' : ''))
         +   '<div class="pub-section" id="pub-destino-lote"><h3 class="pub-sec-title"><i class="fas fa-truck"></i> Destino do Lote</h3><div class="pub-card">'+destinoHTML+'</div></div>'
         +   '<div class="pub-section"><h3 class="pub-sec-title"><i class="fas fa-beer-mug-empty"></i> Barris — Destino de Cada Unidade</h3><div class="pub-card">'+(typeof window._r8MontarLocalizacaoLote==='function' ? window._r8MontarLocalizacaoLote(f) : '')+'</div></div>'
         +   '<div class="pub-section"><h3 class="pub-sec-title"><i class="fas fa-exchange-alt"></i> Movimentações do Lote</h3><div class="pub-card">'+_pubMovimentacoesLoteConteudo(f.lote)+'</div></div>'
-        +   '<div class="pub-section"><h3 class="pub-sec-title"><i class="fas fa-user-check"></i> Responsável</h3><div class="pub-card"><div class="pub-resp-box"><div class="pub-resp-icon"><i class="fas fa-user"></i></div><div><div class="pub-resp-name">'+(f.responsavel||'—')+'</div><div class="pub-resp-sub">Mestre Cervejeiro — Rota 8 Cervejaria</div></div></div></div></div>'
+        +   '<div class="pub-section"><h3 class="pub-sec-title"><i class="fas fa-user-check"></i> Responsável</h3><div class="pub-card"><div class="pub-resp-box"><div class="pub-resp-icon"><i class="fas fa-user"></i></div><div><div class="pub-resp-name">'+esc(f.responsavel||'—')+'</div><div class="pub-resp-sub">Mestre Cervejeiro — Rota 8 Cervejaria</div></div></div></div></div>'
         +   '<div class="pub-section"><h3 class="pub-sec-title"><i class="fas fa-qrcode"></i> Autenticidade</h3><div class="pub-card"><div class="pub-qr-box"><div id="_pubQrImg" style="min-height:60px;display:flex;align-items:center;justify-content:center"><i class="fas fa-spinner fa-spin" style="color:#94a3b8;font-size:24px"></i></div><div class="pub-auth-code">'+esc(f.lote)+'</div><p class="pub-auth-text">Este QR Code certifica a autenticidade e rastreabilidade<br>deste lote produzido pela Rota 8 Cervejaria.</p></div></div></div>'
         + '</div>'
         + _pubFooter()
@@ -18587,9 +18663,9 @@ window.renderizarTelaEstilo = function(container, estiloKey) {
         +   '<div class="pub-section"><h3 class="pub-sec-title"><i class="fas fa-book-open"></i> História</h3>'
         +   '<div class="pub-card"><p style="font-size:16px;line-height:1.85;color:#334155">'+R8.esc(e.historia)+'</p></div></div>'
         +   '<div class="pub-section"><h3 class="pub-sec-title"><i class="fas fa-cogs"></i> Características</h3>'
-        +   '<div class="pub-card"><p style="font-size:16px;line-height:1.85;color:#334155">'+(e.caracteristicas||'—')+'</p></div></div>'
+        +   '<div class="pub-card"><p style="font-size:16px;line-height:1.85;color:#334155">'+R8.esc(e.caracteristicas||'—')+'</p></div></div>'
         +   '<div class="pub-section"><h3 class="pub-sec-title"><i class="fas fa-wine-glass-alt"></i> Perfil Sensorial</h3>'
-        +   '<div class="pub-card"><p style="font-size:17px;font-style:italic;line-height:1.8;color:#334155;text-align:center">'+e.sensorial+'</p></div></div>'
+        +   '<div class="pub-card"><p style="font-size:17px;font-style:italic;line-height:1.8;color:#334155;text-align:center">'+R8.esc(e.sensorial)+'</p></div></div>'
         + '</div>'
         + _pubFooter()
         + '</div>';
@@ -18975,14 +19051,14 @@ window.abrirBarrilPublico = function(codigo) {
     c.innerHTML = '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;gap:16px;background:var(--bege)">'
         + '<div style="width:44px;height:44px;border:3px solid rgba(196,154,43,0.25);border-top-color:#c49a2b;border-radius:50%;animation:spin 0.8s linear infinite"></div>'
         + '<p style="font-family:Montserrat,sans-serif;font-size:15px;color:#a47e1f;letter-spacing:1px">Identificando embalagem...</p>'
-        + '<p style="font-family:Montserrat,sans-serif;font-size:13px;color:#7a6a5a;font-style:italic">Código: '+codigo+'</p>'
+        + '<p style="font-family:Montserrat,sans-serif;font-size:13px;color:#7a6a5a;font-style:italic">Código: '+R8.esc(codigo)+'</p>'
         + '</div>';
 
     function _mensagemBarril(titulo, sub) {
         c.innerHTML = '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;gap:16px;background:var(--bege);padding:32px;text-align:center">'
             + '<i class="fas fa-beer-mug-empty" style="font-size:48px;color:#c49a2b"></i>'
-            + '<p style="font-family:Montserrat,sans-serif;font-size:20px;color:#2c1810;font-weight:700">'+titulo+'</p>'
-            + '<p style="font-family:Montserrat,sans-serif;font-size:14px;color:#7a6a5a;font-style:italic">'+sub+'</p>'
+            + '<p style="font-family:Montserrat,sans-serif;font-size:20px;color:#2c1810;font-weight:700">'+R8.esc(titulo)+'</p>'
+            + '<p style="font-family:Montserrat,sans-serif;font-size:14px;color:#7a6a5a;font-style:italic">'+R8.esc(sub)+'</p>'
             + '<button onclick="window._qrModoAtivo=false;mostrarLandingPage()" style="margin-top:12px;padding:12px 28px;background:#c49a2b;color:#fff;border:none;border-radius:10px;font-family:Montserrat,sans-serif;font-weight:700;font-size:14px;cursor:pointer;letter-spacing:1px">← Voltar ao Site</button>'
             + '</div>';
     }
@@ -23230,8 +23306,14 @@ function onCFImport(e){
 function verAnexo(id){
   const c=getCompras().find(x=>x.id===id);
   if(!c||!c.anexo)return;
+  // Item 3 v18 (XSS): só dataUrl de imagem/PDF em base64 abre; qualquer
+  // outro conteúdo (ex.: importado) é recusado em vez de virar HTML/JS.
+  const url=String(c.anexo.dataUrl||'');
+  const ehPdf=/^data:application\/pdf;base64,[A-Za-z0-9+/=]+$/i.test(url);
+  const ehImg=/^data:image\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]+$/i.test(url);
+  if(!ehPdf&&!ehImg){ if(window.R8&&R8.toast)R8.toast.erro('Anexo em formato não suportado — não foi aberto.'); return; }
   const w=window.open();
-  if(w)w.document.write('<title>'+esc(c.anexo.nome)+'</title><body style="margin:0"><img src="'+c.anexo.dataUrl+'" style="max-width:100%" onerror="this.outerHTML=\'<embed src=&quot;'+c.anexo.dataUrl+'&quot; style=&quot;width:100vw;height:100vh&quot;/>\'"/></body>');
+  if(w)w.document.write('<title>'+esc(c.anexo.nome)+'</title><body style="margin:0">'+(ehPdf?'<embed src="'+esc(url)+'" style="width:100vw;height:100vh"/>':'<img src="'+esc(url)+'" style="max-width:100%"/>')+'</body>');
 }
 
 function validarCompra(){
@@ -23339,12 +23421,12 @@ function renderHistCompras(){
   const el=document.getElementById('hist-compras');
   if(!lst.length){el.innerHTML='<div class="empty"><p>Nenhuma compra registrada neste mês.</p></div>';return;}
   el.innerHTML=lst.map(function(c){
-    const fiscal=(c.numeroNF?' · NF '+c.numeroNF:'')+(c.cnpjFornecedor?' · '+c.cnpjFornecedor:'');
+    const fiscal=(c.numeroNF?' · NF '+esc(c.numeroNF):'')+(c.cnpjFornecedor?' · '+esc(c.cnpjFornecedor):''); // item 3 v18
     return '<div class="lanc-item">'+
       '<div class="lanc-dot '+(c.statusPag==='pago'?'pago':'pagar')+'"></div>'+
       '<div class="lanc-info">'+
-        '<div class="lanc-desc">'+(c.fornecedor||'—')+'</div>'+
-        '<div class="lanc-sub">'+dataLabel(c.data)+' · '+c.secao+' · '+(c.tipo||'—')+(c.descricao?' · '+esc(c.descricao):'')+fiscal+'</div>'+
+        '<div class="lanc-desc">'+esc(c.fornecedor||'—')+'</div>'+
+        '<div class="lanc-sub">'+esc(dataLabel(c.data))+' · '+esc(c.secao)+' · '+esc(c.tipo||'—')+(c.descricao?' · '+esc(c.descricao):'')+fiscal+'</div>'+
       '</div>'+
       '<div class="lanc-right">'+
         '<div class="lanc-val pagar">'+fmtBRL(c.total)+'</div>'+
@@ -23374,20 +23456,20 @@ function editarCompra(id){
         '<button type="button" class="seg-btn gas'+(c.secao==='Gastrobar'?' on':'')+'" id="ed-seg-gas" onclick="edSetSeg(\'gas\')">Gastrobar</button>'+
       '</div>'+
     '</div>'+
-    '<div class="fld"><label>Data *</label><input type="date" id="ed-dt" value="'+(c.data||'')+'"/></div>'+
-    '<div class="fld"><label>Fornecedor *</label><input type="text" id="ed-forn" value="'+(c.fornecedor||'').replace(/"/g,'&quot;')+'"/></div>'+
+    '<div class="fld"><label>Data *</label><input type="date" id="ed-dt" value="'+esc(c.data||'')+'"/></div>'+
+    '<div class="fld"><label>Fornecedor *</label><input type="text" id="ed-forn" value="'+esc(c.fornecedor||'')+'"/></div>'+
     '<div class="fld-row2">'+
-      '<div class="fld"><label>Nº Nota Fiscal</label><input type="text" id="ed-nf" value="'+(c.numeroNF||'').replace(/"/g,'&quot;')+'"/></div>'+
-      '<div class="fld"><label>CNPJ Fornecedor</label><input type="text" id="ed-cnpj" value="'+(c.cnpjFornecedor||'')+'" oninput="fmtCNPJ(this)"/></div>'+
+      '<div class="fld"><label>Nº Nota Fiscal</label><input type="text" id="ed-nf" value="'+esc(c.numeroNF||'')+'"/></div>'+
+      '<div class="fld"><label>CNPJ Fornecedor</label><input type="text" id="ed-cnpj" value="'+esc(c.cnpjFornecedor||'')+'" oninput="fmtCNPJ(this)"/></div>'+
     '</div>'+
     '<div class="fld-row2" style="margin-top:12px">'+
       '<div class="fld"><label>Tipo *</label><select id="ed-tipo"><option value="">Selecione</option>'+tiposOptsHtml()+'</select></div>'+
       '<div class="fld"><label>Unidade</label><select id="ed-und">'+undOptsHtml()+'</select></div>'+
     '</div>'+
-    '<div class="fld" style="margin-top:12px"><label>Descrição *</label><textarea id="ed-desc" rows="2">'+(c.descricao||'')+'</textarea></div>'+
+    '<div class="fld" style="margin-top:12px"><label>Descrição *</label><textarea id="ed-desc" rows="2">'+esc(c.descricao||'')+'</textarea></div>'+
     '<div class="fld-row2">'+
       '<div class="fld"><label>Valor R$/Unid *</label><input type="text" id="ed-vun" value="'+((c.valorUn||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}))+'" oninput="fmtInput(this)"/></div>'+
-      '<div class="fld"><label>Quantidade *</label><input type="number" id="ed-qtd" value="'+(c.quantidade||'')+'" min="0" step="0.001"/></div>'+
+      '<div class="fld"><label>Quantidade *</label><input type="number" id="ed-qtd" value="'+esc(c.quantidade||'')+'" min="0" step="0.001"/></div>'+
     '</div>'+
     '<div class="fld" style="margin-top:12px"><label>Meio de Pagamento *</label><select id="ed-pag">'+pagOptsHtml()+'</select></div>'+
     '<div class="fld" style="margin-top:12px"><label>Status</label>'+
@@ -25688,6 +25770,34 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
         plano = plano.toUpperCase();
         return plano.indexOf('PLANO') === 0 ? plano : 'PLANO ' + plano;
     }
+    // Item 2 v18 (E2/F1): a landing grava o assinante direto em clientes
+    // com statusPagamento:'aguardando_pix'. Ele NÃO é ativo nem entra no
+    // seletor de entrega até o Administrador confirmar o pagamento aqui
+    // (statusPagamento vira 'confirmado'). Assinante legado/sem o campo
+    // continua ativo, como sempre foi.
+    function aguardandoPix(c) { return !!c && c.tipo === 'ASSINANTE' && c.statusPagamento === 'aguardando_pix'; }
+    function assinanteAtivo(c) { return !!c && c.tipo === 'ASSINANTE' && c.ativo !== false && !aguardandoPix(c); }
+    function dataHoraBR(v) {
+        var s = String(v || '');
+        var m = s.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/);
+        return m ? (m[3] + '/' + m[2] + '/' + m[1] + ' às ' + m[4] + ':' + m[5]) : s;
+    }
+    function linhasAssinatura(c) {
+        var linhas = [];
+        if (c.formaPagamento) linhas.push(['Forma de pagamento', esc(c.formaPagamento)]);
+        var hoje = (c.valorHoje !== undefined && c.valorHoje !== null) ? c.valorHoje : c.total;
+        if (hoje !== undefined && hoje !== null && hoje !== '') linhas.push(['Valor de hoje', brl(hoje)]);
+        if (Number(c.parcela) > 0) linhas.push(['Parcela mensal', brl(c.parcela)]);
+        var frete = (c.fretePrimeiroEnvio !== undefined && c.fretePrimeiroEnvio !== null) ? c.fretePrimeiroEnvio : c.freteFixoValor;
+        if (frete !== undefined && frete !== null && frete !== '') linhas.push(['Frete do 1º envio', brl(frete) + (c.frete_modalidade ? ' · ' + esc(c.frete_modalidade) : '')]);
+        else if (c.frete_modalidade) linhas.push(['Frete do 1º envio', esc(c.frete_modalidade)]);
+        if (c.remessas) linhas.push(['Remessas', esc(c.remessas)]);
+        if (c.criadoEm) linhas.push(['Cadastrado em', esc(dataHoraBR(c.criadoEm))]);
+        if (!linhas.length) return '';
+        return '<div style="font-size:13px;color:#2c1810;line-height:1.55;margin-top:6px">'
+            + linhas.map(function(l) { return '<div><strong>' + l[0] + ':</strong> ' + l[1] + '</div>'; }).join('')
+            + '</div>';
+    }
     function linhasCliente(c) {
         return '<div style="font-size:13px;color:#2c1810;line-height:1.55;word-break:break-word">'
             + '<div><strong>Nome:</strong> ' + esc(valorOuTraco(c.nome)) + '</div>'
@@ -25731,9 +25841,28 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
     }
 
     function pintarAssinantes(box) {
+        // Item 2 v18: a fila mostra os aguardando_pix reais (em clientes,
+        // vindos da landing) e, sem duplicar, os pedidos legados de
+        // clientes_pendentes que ainda existirem (fluxo antigo).
+        var aguardando = todos().filter(aguardandoPix)
+            .sort(function(a, b) { return String(b.criadoEm || '').localeCompare(String(a.criadoEm || '')); });
+        var idsAguardando = {};
+        aguardando.forEach(function(c) { if (c.origemPendenteId) idsAguardando[c.origemPendenteId] = 1; });
+        var legados = pendentes.filter(function(p) { return !idsAguardando[p._id]; });
+        var ehAdmin = window._r8PapelUsuario === 'admin';
         var h = '<div style="font-weight:800;font-size:13px;color:#2c1810;margin:4px 0 8px">Aguardando pagamento (Pix)</div>';
-        if (!pendentes.length) h += '<p style="color:#7a6a5a;font-size:13px;margin-bottom:14px">Nenhum pedido aguardando pagamento.</p>';
-        h += pendentes.map(function(p) {
+        if (!aguardando.length && !legados.length) h += '<p style="color:#7a6a5a;font-size:13px;margin-bottom:14px">Nenhum pedido aguardando pagamento.</p>';
+        h += aguardando.map(function(c) {
+            return '<div style="background:#fff;border:2px solid #c49a2b;border-radius:12px;padding:12px;margin-bottom:8px">'
+                + '<div style="font-weight:800;font-size:15px;letter-spacing:.4px;color:#2c1810;margin-bottom:8px">' + esc(tituloPlano(c)) + ' <span style="background:#fef3c7;color:#92400e;border-radius:999px;padding:2px 8px;font-size:11px;letter-spacing:0">Aguardando PIX</span></div>'
+                + linhasCliente(c)
+                + linhasAssinatura(c)
+                + '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">'
+                +   (ehAdmin ? '<button data-r8-fn="_r8ConfirmarPagamentoAssinante" data-r8-arg="' + esc(c.id) + '" style="flex:1;min-width:160px;padding:9px;background:#15803d;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">Confirmar pagamento</button>' : '')
+                +   '<button data-r8-fn="_cliExcluir" data-r8-arg="' + esc(c.id) + '" style="padding:9px 12px;background:#fff;color:#b91c1c;border:1px solid #fecaca;border-radius:8px;font-size:12px;cursor:pointer">Excluir</button>'
+                + '</div></div>';
+        }).join('');
+        h += legados.map(function(p) {
             return '<div style="background:#fff;border:1px solid #f0e4c0;border-radius:14px;padding:14px;margin-bottom:12px">'
                 + '<div style="font-weight:800;font-size:15px;color:#2c1810">' + esc(p.nome) + '</div>'
                 + '<div style="font-size:12px;color:#7a6a5a;margin-top:2px">' + esc(p.plano) + ' · ' + esc(p.remessas) + ' remessa(s)</div>'
@@ -25745,7 +25874,7 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
                 +   '<button data-r8-fn="_r8RejeitarAssinante" data-r8-arg="' + esc(p._id) + '" style="flex:1;padding:9px;background:#fff;color:#b91c1c;border:1px solid #fecaca;border-radius:8px;font-weight:700;cursor:pointer">Rejeitar</button>'
                 + '</div></div>';
         }).join('');
-        var ativos = todos().filter(function(c) { return c.tipo === 'ASSINANTE' && c.ativo !== false; });
+        var ativos = todos().filter(assinanteAtivo); // item 2 v18: aguardando_pix não é ativo
         h += '<div style="font-weight:800;font-size:13px;color:#2c1810;margin:18px 0 8px">Assinantes ativos (' + ativos.length + ')</div>';
         if (!ativos.length) h += '<p style="color:#7a6a5a;font-size:13px">Nenhum assinante ativo ainda.</p>';
         h += ativos.map(function(c) {
@@ -25865,6 +25994,34 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
         });
     };
 
+    // ── Item 2 v18: confirmar pagamento do assinante da landing ──
+    // Só Administrador, com confirmação. statusPagamento:
+    // 'aguardando_pix' -> 'confirmado' (+ pagamentoConfirmadoEm); o
+    // assinante passa a ativo/entregável e a ação entra na Auditoria.
+    window._r8ConfirmarPagamentoAssinante = function(id) {
+        if (!window._r8ExigirAdmin('Confirmar pagamento é restrito a Administradores.')) return;
+        var arr = todos();
+        var c = arr.find(function(x) { return x.id === id; });
+        if (!c || !aguardandoPix(c)) { R8.toast.aviso('Assinante não está aguardando pagamento.'); return; }
+        var hoje = (c.valorHoje !== undefined && c.valorHoje !== null) ? c.valorHoje : c.total;
+        window.confirmarAcao({
+            titulo: 'Confirmar pagamento',
+            msg: 'Confirmou o Pix de ' + (c.nome || 'assinante') + (hoje !== undefined && hoje !== null && hoje !== '' ? ' (' + brl(hoje) + ' de hoje)' : '') + '? Ele passa a assinante ativo e pode receber entrega.',
+            labelOk: 'Confirmar pagamento',
+            onConfirm: function() {
+                c.statusPagamento = 'confirmado';
+                c.pagamentoConfirmadoEm = new Date().toISOString();
+                c.ativo = true;
+                dadosERP.clientes = arr;
+                if (typeof registrarAuditoria === 'function')
+                    registrarAuditoria('Clientes', 'confirmar_pagamento', 'ASSINANTE — ' + (c.nome || '') + ' (' + id + ')' + (hoje !== undefined && hoje !== null && hoje !== '' ? ' · hoje ' + brl(hoje) : ''));
+                salvarTudo();
+                R8.toast.ok('Pagamento confirmado — assinante ativo.');
+                window._renderClientes();
+            }
+        });
+    };
+
     // ── Aprovação de assinatura: confirma pagamento e cria o cadastro ──
     window._r8AprovarAssinante = function(id) {
         if (!window._r8ExigirAdmin('Aprovar assinantes é restrito a Administradores.')) return;
@@ -25927,7 +26084,8 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
         var tipo = { PDV: 'PDV', TAP: 'TAP', ASS: 'ASSINANTE' }[canal];
         var cliSel = document.getElementById('vendaCli' + canal);
         if (!cliSel || !tipo) return;
-        var lista = todos().filter(function(c) { return c.tipo === tipo && c.ativo !== false; });
+        // Item 2 v18: assinante aguardando_pix não é selecionável p/ entrega.
+        var lista = todos().filter(function(c) { return c.tipo === tipo && c.ativo !== false && !aguardandoPix(c); });
         cliSel.innerHTML = lista.length
             ? '<option value="">Selecione o cliente</option>' + lista.map(function(c) {
                 return '<option value="' + esc(c.id) + '">' + esc(c.nome) + (c.cidade ? ' — ' + esc(c.cidade) : '') + '</option>';
@@ -25983,6 +26141,8 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
         var clienteId = document.getElementById('vendaCliIdASS')?.value || null;
         if (!loteChave) { R8.toast.aviso('Selecione o lote.'); return; }
         if (!destino) { R8.toast.aviso('Selecione o assinante.'); return; }
+        var _cliEntrega = clienteId ? todos().find(function(x) { return x.id === clienteId; }) : null;
+        if (_cliEntrega && aguardandoPix(_cliEntrega)) { R8.toast.aviso('Assinante aguardando pagamento (Pix) — confirme o pagamento em Clientes > Assinantes antes da entrega.'); return; }
         if (!data) { R8.toast.aviso('Informe a data.'); return; }
         if (isNaN(qtd) || qtd <= 0) { R8.toast.aviso('Informe uma quantidade válida.'); return; }
         var partes = loteChave.split('|');
@@ -26048,7 +26208,7 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
             doc.text(g.titulo + ' (' + itens.length + ')', 14, y);
             var body = itens.map(function(c) {
                 var end = [c.rua, c.numero].filter(Boolean).join(', ') + (c.bairro ? ' - ' + c.bairro : '') + (c.cidade ? ' - ' + c.cidade : '');
-                var sit = c.ativo === false ? 'Inativo' : 'Ativo';
+                var sit = (c.tipo === 'ASSINANTE' && c.statusPagamento === 'aguardando_pix') ? 'Aguardando pagamento (Pix)' : (c.ativo === false ? 'Inativo' : 'Ativo');
                 var linha = [c.nome || '—', c.documento || '—', c.celular || '—', end || '—'];
                 if (g.tipo === 'TAP') linha.push((c.prazoBarrilDias || 30) + ' dias');
                 if (g.tipo === 'ASSINANTE') linha.push(c.plano || '—');
