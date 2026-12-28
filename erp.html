@@ -28,7 +28,7 @@
     // aparelhos (link, app, qualquer celular/tablet), assim que tiverem
     // internet — sem nenhuma ação do usuário.
     // ══════════════════════════════════════════════════════════════════
-    window.R8_BUILD = '2026-12-27-8';
+    window.R8_BUILD = '2026-12-27-9';
     // Endereço público do sistema (usado nos QR Codes de lote, barril, equipamento e câmara fria). Para trocar de domínio, altere só esta linha.
     window.R8_URL_PUBLICA = 'https://rota8cervejaria.com.br';
     // Data de hoje (AAAA-MM-DD) no horário LOCAL — toISOString() usa UTC e, depois das 21h no Brasil, devolvia amanhã.
@@ -2946,13 +2946,20 @@ R8.toast = (function() {
         return _container;
     }
 
-    function show(msg, tipo, duracao) {
+    function show(msg, tipo, duracao, chave) {
         tipo = tipo || 'success';
         duracao = duracao || 3500;
         var c = _getContainer();
         if (!c) return;
+        // Aviso com chave nunca empilha (2026-12-27): o novo substitui o
+        // anterior de mesma chave — no máximo um por vez na tela.
+        if (chave) {
+            var antigos = c.querySelectorAll('[data-r8-toast-chave="' + chave + '"]');
+            antigos.forEach(function(el){ el.remove(); });
+        }
         var t = document.createElement('div');
         t.className = 'r8-toast r8-toast-' + tipo;
+        if (chave) t.setAttribute('data-r8-toast-chave', chave);
         t.innerHTML = '<span class="r8-toast-icon">' + (_icons[tipo] || '●') + '</span>'
             + '<span class="r8-toast-msg">' + R8.esc(msg) + '</span>'
             + '<button class="r8-toast-close" onclick="this.parentElement.remove()">×</button>';
@@ -2966,7 +2973,7 @@ R8.toast = (function() {
     return {
         ok:      function(m, d) { show(m, 'success', d); },
         erro:    function(m, d) { show(m, 'error', d); },
-        aviso:   function(m, d) { show(m, 'warning', d); },
+        aviso:   function(m, d, chave) { show(m, 'warning', d, chave); },
         info:    function(m, d) { show(m, 'info', d); }
     };
 })();
@@ -4353,7 +4360,7 @@ window.zerarTodosOsDadosERP = function() {
                 var payload = JSON.parse(JSON.stringify(novo));
                 payload._syncVersoes = {}; // etapa 5: versões recomeçam do zero
                 payload._syncTs = Date.now();
-                window._r8MeuUltimoSyncTs = payload._syncTs;
+                window._r8RegistrarMeuSyncTs(payload._syncTs);
                 // 3) Substitui TODO o nó na nuvem (sem mescla por módulo, para
                 // nada ressuscitar) e só então limpa o aparelho e recarrega.
                 _db.ref('erp/rota8cervejaria/dados').set(payload).then(function() {
@@ -4450,7 +4457,7 @@ window.zerarDadosMantendoCadastrosERP = function() {
                 var payload = JSON.parse(JSON.stringify(novo));
                 payload._syncVersoes = {}; // etapa 5: versões recomeçam do zero
                 payload._syncTs = Date.now();
-                window._r8MeuUltimoSyncTs = payload._syncTs;
+                window._r8RegistrarMeuSyncTs(payload._syncTs);
 
                 // 3) Grava na nuvem (substitui TODO o nó) e só então limpa o aparelho e recarrega
                 _db.ref('erp/rota8cervejaria/dados').set(payload).then(function() {
@@ -4548,6 +4555,39 @@ function _r8AutoBackupRotativo(dados) {
 // acabado de salvar num módulo diferente (a última fresta de corrida que
 // restava mesmo com a sincronização em tempo real ativa).
 window._r8UltimoSnapshotServidor = null;
+
+// Aviso "outro dispositivo" sem repetição (2026-12-27): cada ação gera
+// várias gravações (ação + Auditoria agrupada + repetição da fila) e o
+// eco de uma gravação antiga pode chegar DEPOIS de _r8MeuUltimoSyncTs já
+// ter sido sobrescrito pela gravação seguinte — o eco era tratado como
+// outro aparelho e o aviso empilhava na tela, um por eco. Agora este
+// aparelho lembra os _syncTs das últimas gravações próprias, o aviso só
+// sai com mudança real de conteúdo vinda de fora e no máximo 1 a cada
+// 15 s (o toast com chave também substitui o anterior, sem empilhar).
+window._r8MeusSyncTs = [];
+window._r8UltimoAvisoSyncExternoEm = 0;
+window._r8RegistrarMeuSyncTs = function(ts) {
+    if (!ts) return;
+    window._r8MeuUltimoSyncTs = ts;
+    if (window._r8MeusSyncTs.indexOf(ts) === -1) window._r8MeusSyncTs.push(ts);
+    if (window._r8MeusSyncTs.length > 50)
+        window._r8MeusSyncTs = window._r8MeusSyncTs.slice(-50);
+};
+window._r8EhMeuSyncTs = function(ts) {
+    return !!ts && (ts === window._r8MeuUltimoSyncTs ||
+        window._r8MeusSyncTs.indexOf(ts) !== -1);
+};
+window._r8AvisoSyncExterno = function(fbDados, snapshotAnterior, agora) {
+    if (!fbDados || !snapshotAnterior) return false; // 1ª carga: sem aviso
+    if (window._r8EhMeuSyncTs(fbDados._syncTs)) return false; // eco próprio
+    // Sem mudança real de conteúdo (só metadado/eco) não avisa.
+    if (!window._r8SyncModulosDivergentes(snapshotAnterior, fbDados).length)
+        return false;
+    agora = agora || Date.now();
+    if (agora - window._r8UltimoAvisoSyncExternoEm < 15000) return false;
+    window._r8UltimoAvisoSyncExternoEm = agora;
+    return true;
+};
 
 function _r8ModulosAlterados(base, atual) {
     var chaves = Object.keys(atual || {});
@@ -4923,7 +4963,7 @@ function salvarDadosFirebase() {
     }
 
     function _gravarPayload(payload) {
-        window._r8MeuUltimoSyncTs = payload._syncTs;
+        window._r8RegistrarMeuSyncTs(payload._syncTs);
         _db.ref('erp/rota8cervejaria/dados').set(payload)
             .then(function() {
                 if (window._r8SaudeRegistrarSyncOk) window._r8SaudeRegistrarSyncOk(payload._syncTs);
@@ -5283,7 +5323,7 @@ function _ativarSincronizacaoTempoReal() {
             // o eco da nossa própria última gravação) — antes isso acontecia
             // de forma completamente silenciosa, escondendo o risco de uma
             // gravação concorrente sobrescrever mudanças locais.
-            var vemDeFora = fbDados._syncTs && fbDados._syncTs !== window._r8MeuUltimoSyncTs;
+            var vemDeFora = !window._r8EhMeuSyncTs(fbDados._syncTs);
             // Etapa 5: com edição local pendente, o snapshot de outro
             // aparelho NÃO apaga os módulos pendentes daqui. Eles ficam
             // preservados (e o snapshot deles continua o antigo), para o
@@ -5296,6 +5336,7 @@ function _ativarSincronizacaoTempoReal() {
             }
             var snapshotAnterior = window._r8UltimoSnapshotServidor;
             var localAnterior = dadosERP;
+            var _avisarExterno = window._r8AvisoSyncExterno(fbDados, snapshotAnterior);
             dadosERP = { ...dadosERP, ...fbDados };
             var snapshotNovo = JSON.parse(JSON.stringify(fbDados));
             pendentes.forEach(function(k) {
@@ -5314,8 +5355,8 @@ function _ativarSincronizacaoTempoReal() {
             window._atualizarTelaAtivaEmTempoReal();
             if (pendentes.length) {
                 mostrarSync('sync-error', '⚠ Edição pendente neste aparelho (' + pendentes.join(', ') + ') — salve para decidir o conflito');
-            } else if (vemDeFora && window._dadosERPLiveListenerAtivo) {
-                try { R8.toast.aviso('🔄 Dados atualizados por outro dispositivo/aba — tela sincronizada automaticamente.'); } catch(e) {}
+            } else if (_avisarExterno) {
+                try { R8.toast.aviso('🔄 Dados atualizados por outro dispositivo/aba — tela sincronizada automaticamente.', 3500, 'sync-externo'); } catch(e) {}
             }
         });
         window._dadosERPLiveListenerAtivo = true;
@@ -5426,7 +5467,7 @@ function carregarDadosFirebase() {
                         dadosERP._auditoriaLimpaEm = window._r8AuditoriaLimpaEmDe(fbDados, localFallback) || undefined;
                         dadosERP.auditoria = window._r8SyncMesclarAuditoria(fbDados.auditoria, localFallback.auditoria, dadosERP._auditoriaLimpaEm);
                     window._r8UltimoSnapshotServidor = JSON.parse(JSON.stringify(fbDados));
-                    window._r8MeuUltimoSyncTs = fbDados._syncTs || Date.now();
+                    window._r8RegistrarMeuSyncTs(fbDados._syncTs || Date.now());
                     try {
                         localStorage.setItem('rota8_dados', JSON.stringify(dadosERP));
                         localStorage.setItem('rota8_dados_ts', String(Date.now()));
