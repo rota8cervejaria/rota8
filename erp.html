@@ -28,7 +28,7 @@
     // aparelhos (link, app, qualquer celular/tablet), assim que tiverem
     // internet — sem nenhuma ação do usuário.
     // ══════════════════════════════════════════════════════════════════
-    window.R8_BUILD = '2026-12-27-7';
+    window.R8_BUILD = '2026-12-27-8';
     // Endereço público do sistema (usado nos QR Codes de lote, barril, equipamento e câmara fria). Para trocar de domínio, altere só esta linha.
     window.R8_URL_PUBLICA = 'https://rota8cervejaria.com.br';
     // Data de hoje (AAAA-MM-DD) no horário LOCAL — toISOString() usa UTC e, depois das 21h no Brasil, devolvia amanhã.
@@ -20641,7 +20641,6 @@ if(document.readyState === 'loading'){
             <button class="admin-menu-card" onclick="importarBackupJSON()"><i class="fas fa-upload" style="color:#4b5563"></i><span>Restaurar</span></button>
             <button class="admin-menu-card" onclick="sincronizarFirebaseManual()"><i class="fas fa-cloud-upload-alt" style="color:#c49a2b"></i><span>Sincronizar Firebase</span></button>
             <button class="admin-menu-card" onclick="restaurarAutoBackup()"><i class="fas fa-history" style="color:#3b7a5a"></i><span>Backups Automáticos</span></button>
-            <button class="admin-menu-card" onclick="_r8VerLogErros()"><i class="fas fa-bug" style="color:#64748b"></i><span>Ver Log de Erros</span></button>
         </div>
         <div class="grid-sub" style="grid-template-columns:1fr 1fr;margin-top:12px">
             <div class="card-sub" onclick="irParaTelaERP('telaAuditoria')"><i class="fas fa-history" style="color:#64748b"></i><span>Auditoria</span></div>
