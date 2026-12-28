@@ -28,7 +28,7 @@
     // aparelhos (link, app, qualquer celular/tablet), assim que tiverem
     // internet — sem nenhuma ação do usuário.
     // ══════════════════════════════════════════════════════════════════
-    window.R8_BUILD = '2026-12-28-6';
+    window.R8_BUILD = '2026-12-28-7';
     // Endereço público do sistema (usado nos QR Codes de lote, barril, equipamento e câmara fria). Para trocar de domínio, altere só esta linha.
     window.R8_URL_PUBLICA = 'https://rota8cervejaria.com.br';
     // Data de hoje (AAAA-MM-DD) no horário LOCAL — toISOString() usa UTC e, depois das 21h no Brasil, devolvia amanhã.
@@ -4994,6 +4994,237 @@ window._r8SyncPedirEscolha = function(opcoes) {
     }
 };
 
+
+// ══════════════════════════════════════════════════════════════════
+// v24 (itens 1-5 da análise v23) — RASTREIO PÚBLICO SANEADO (QR)
+// As telas públicas do QR NÃO leem mais os módulos internos
+// (fichasTecnicas, barris, vendas etc. — leitura pública removida
+// das regras). Um usuário APROVADO publica, após a carga inicial e
+// após cada sincronização confirmada, uma cópia SANEADA por item em
+// erp/rota8cervejaria/rastreioPublico/{categoria}/{item}: leitura
+// pública só do item (o pai não lista), escrita só de aprovado.
+// Whitelist campo a campo (só o que as telas públicas exibem):
+// FORA preços/valores de venda, cliente/documento, fornecedor,
+// quantidades da receita, PDF/XML embutidos e observações internas.
+// ══════════════════════════════════════════════════════════════════
+window._r8EhAdminSessao = function() { return window._r8PapelUsuario === 'admin'; };
+// Chave segura p/ o Firebase (sem . $ # [ ] /) a partir de qualquer
+// código/id do QR (lote, barril, equipamento, sanitização, venda).
+window._r8ChavePublica = function(id) {
+    return btoa(unescape(encodeURIComponent(String(id == null ? '' : id))))
+        .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+};
+window._r8PubLista = function(v) {
+    var lista = Array.isArray(v) ? v
+        : (v && typeof v === 'object' ? Object.keys(v).map(function(k){ return v[k]; }) : []);
+    return lista.filter(function(x){ return x && typeof x === 'object'; });
+};
+function _r8PubPick(o, campos) {
+    var r = {};
+    if (!o || typeof o !== 'object') return r;
+    campos.forEach(function(c) {
+        var v = o[c];
+        if (v !== undefined && v !== null &&
+            (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean')) r[c] = v;
+    });
+    return r;
+}
+function _r8PubPickLista(lista, campos) {
+    return window._r8PubLista(lista).map(function(o){ return _r8PubPick(o, campos); });
+}
+window._r8SanearFichaPublica = function(f) {
+    var r = _r8PubPick(f, ['lote','estilo','nome','dataProducao','volume','tanque','statusLote',
+        'abv','abv_real','ibu','ibu_real','responsavel','caracteristicasPersonalizadas',
+        'caracteristicasLote','perfilSensorialLote','harmonizacaoLote']);
+    // Insumos: só código/descrição (sem quantidade, fornecedor, lote, validade).
+    r.insumos = _r8PubPickLista(f && f.insumos, ['codigo','descricao']);
+    r.lupulos = _r8PubPickLista(f && f.lupulos, ['codigo','descricao']);
+    r.leveduras = _r8PubPickLista(f && f.leveduras, ['codigo','descricao']);
+    r.mostura = _r8PubPickLista(f && (f.mostura || f.etapasMostura), ['nome','tipo','temperatura','tempAlvo','tempo']);
+    r.fermentacao = _r8PubPickLista(f && f.fermentacao, ['dataHora','densidade','ph','temp']);
+    r.trasfegasRegistros = _r8PubPickLista(f && f.trasfegasRegistros, ['data','volume','temp']);
+    r.maturacoesMedicoes = _r8PubPickLista(f && f.maturacoesMedicoes, ['data','temp','pressao']);
+    r.purgasRegistros = _r8PubPickLista(f && f.purgasRegistros, ['data','volume']);
+    r.envases = _r8PubPickLista(f && f.envases,
+        ['data','tipo','quantidade','volumeUnitario','volume','volumeTotal','embalagemCodigo']);
+    return r;
+};
+window._r8SanearProdutoPublico = function(p) {
+    return _r8PubPick(p, ['lote','estilo','tipoEmbalagem','embalagemCodigo','quantidade',
+        'camaraFria','pdv','taps','dataEnvase','status']);
+};
+window._r8SanearVendaPublica = function(v) {
+    // Sem cliente/documento, preço, valor, forma de pagamento, observações.
+    return _r8PubPick(v, ['id','lote','estilo','embalagemCodigo','tipoEmbalagem','destino',
+        'data','dataRetorno','quantidade','parcial']);
+};
+window._r8SanearBarrilPublico = function(b) {
+    return _r8PubPick(b, ['codigo','descricao','tipo','capacidade','status','loteAtual']);
+};
+window._r8SanearEquipamentoPublico = function(e) {
+    return _r8PubPick(e, ['codigo','descricao','tipo','status','loteAtual','situacao']);
+};
+window._r8SanearSanitizacaoPublica = function(s) {
+    var r = _r8PubPick(s, ['data','equipamento','local','tipoLocal','produto','concentracao',
+        'tempo','qtdUtilizadaML','responsavel']);
+    r.id = (s && s.id) || ('legado_' + [s && s.data, s && s.equipamento, s && s.produtoCodigo,
+        s && s.responsavel].map(function(v){ return v || ''; }).join('|'));
+    return r;
+};
+window._r8SanearMovimentacaoPublica = function(m) {
+    return _r8PubPick(m, ['lote','produto','tipo','quantidade','data','origem','destino','saldoAtual']);
+};
+function _r8PubCodigoCampo(campo) { return String(campo || '').split(' - ')[0]; }
+// Monta a árvore rastreioPublico inteira (bundles por item) a partir
+// dos dados aprovados. Pura: não lê nem grava Firebase.
+window._r8MontarRastreioPublico = function(dados) {
+    dados = dados || {};
+    var fichas = window._r8PubLista(dados.fichasTecnicas);
+    var produtos = window._r8PubLista(dados.produtosAcabados);
+    var vendasPDV = window._r8PubLista(dados.vendasPDV);
+    var vendasTaps = window._r8PubLista(dados.vendasTaps);
+    var barris = window._r8PubLista(dados.barris);
+    var equipamentos = window._r8PubLista(dados.equipamentos);
+    var sanitizacoes = window._r8PubLista(dados.sanitizacoes);
+    var movs = window._r8PubLista(dados.movimentacoesEstoque);
+    var chave = window._r8ChavePublica;
+    var arvore = { lotes:{}, barris:{}, equipamentos:{}, sanitizacoes:{}, vendas:{}, camaraFria:{} };
+
+    fichas.forEach(function(f) {
+        if (!f.lote) return;
+        arvore.lotes[chave(f.lote)] = {
+            ficha: window._r8SanearFichaPublica(f),
+            produtosAcabados: produtos.filter(function(p){ return p.lote === f.lote; }).map(window._r8SanearProdutoPublico),
+            vendasPDV: vendasPDV.filter(function(v){ return v.lote === f.lote; }).map(window._r8SanearVendaPublica),
+            vendasTaps: vendasTaps.filter(function(v){ return v.lote === f.lote; }).map(window._r8SanearVendaPublica),
+            movimentacoesEstoque: movs.filter(function(m){ return m.lote === f.lote && m.produto; }).map(window._r8SanearMovimentacaoPublica)
+        };
+    });
+    barris.forEach(function(b) {
+        if (!b.codigo) return;
+        var prods = produtos.filter(function(p){ return p.embalagemCodigo === b.codigo; });
+        var lotesRel = {};
+        if (b.loteAtual) lotesRel[b.loteAtual] = true;
+        prods.forEach(function(p){ if (p.lote) lotesRel[p.lote] = true; });
+        arvore.barris[chave(b.codigo)] = {
+            barril: window._r8SanearBarrilPublico(b),
+            barris: [window._r8SanearBarrilPublico(b)],
+            fichasTecnicas: fichas.filter(function(f){ return lotesRel[f.lote]; }).map(window._r8SanearFichaPublica),
+            produtosAcabados: prods.map(window._r8SanearProdutoPublico),
+            vendasPDV: vendasPDV.filter(function(v){ return v.embalagemCodigo === b.codigo; }).map(window._r8SanearVendaPublica),
+            vendasTaps: vendasTaps.filter(function(v){ return v.embalagemCodigo === b.codigo; }).map(window._r8SanearVendaPublica),
+            sanitizacoes: sanitizacoes.filter(function(s){
+                return s.tipoLocal === 'barril' && _r8PubCodigoCampo(s.equipamento) === b.codigo;
+            }).map(window._r8SanearSanitizacaoPublica)
+        };
+    });
+    equipamentos.forEach(function(e) {
+        if (!e.codigo) return;
+        arvore.equipamentos[chave(e.codigo)] = {
+            equipamento: window._r8SanearEquipamentoPublico(e),
+            equipamentos: [window._r8SanearEquipamentoPublico(e)],
+            fichasTecnicas: fichas.filter(function(f){
+                return _r8PubCodigoCampo(f.tanque) === e.codigo || (e.loteAtual && f.lote === e.loteAtual);
+            }).map(window._r8SanearFichaPublica),
+            sanitizacoes: sanitizacoes.filter(function(s){
+                return s.tipoLocal === 'equipamento' && _r8PubCodigoCampo(s.equipamento) === e.codigo;
+            }).map(window._r8SanearSanitizacaoPublica),
+            produtosAcabados: produtos.filter(function(p){ return e.loteAtual && p.lote === e.loteAtual; }).map(window._r8SanearProdutoPublico),
+            vendasPDV: vendasPDV.filter(function(v){ return e.loteAtual && v.lote === e.loteAtual; }).map(window._r8SanearVendaPublica),
+            vendasTaps: vendasTaps.filter(function(v){ return e.loteAtual && v.lote === e.loteAtual; }).map(window._r8SanearVendaPublica)
+        };
+    });
+    sanitizacoes.forEach(function(s) {
+        var san = window._r8SanearSanitizacaoPublica(s);
+        arvore.sanitizacoes[chave(san.id)] = { sanitizacao: san };
+    });
+    [['PDV', vendasPDV], ['TAP', vendasTaps]].forEach(function(par) {
+        par[1].forEach(function(v) {
+            if (!v.id || arvore.vendas[chave(v.id)]) return;
+            var bundle = {
+                venda: window._r8SanearVendaPublica(v), tipo: par[0],
+                fichasTecnicas: fichas.filter(function(f){ return f.lote === v.lote; }).map(window._r8SanearFichaPublica),
+                vendasPDV: [], vendasTaps: []
+            };
+            bundle[par[0] === 'PDV' ? 'vendasPDV' : 'vendasTaps'] = [window._r8SanearVendaPublica(v)];
+            arvore.vendas[chave(v.id)] = bundle;
+        });
+    });
+    var emUso = barris.filter(function(b){ return b.status === 'Em Uso'; });
+    var doBarrilEmUso = function(x) {
+        return emUso.some(function(b){ return x.embalagemCodigo === b.codigo && x.lote === (b.loteAtual || ''); });
+    };
+    arvore.camaraFria.atual = {
+        barris: emUso.map(window._r8SanearBarrilPublico),
+        vendasPDV: vendasPDV.filter(doBarrilEmUso).map(window._r8SanearVendaPublica),
+        vendasTaps: vendasTaps.filter(doBarrilEmUso).map(window._r8SanearVendaPublica),
+        produtosAcabados: produtos.filter(doBarrilEmUso).map(window._r8SanearProdutoPublico)
+    };
+    return arvore;
+};
+// Contexto das telas públicas a partir de um bundle saneado (nunca
+// mistura com dadosERP: o saneado não contamina o ERP logado).
+window._r8CtxPublico = function(bundle) {
+    bundle = bundle || {};
+    return {
+        insumos: [],
+        produtosAcabados: window._r8PubLista(bundle.produtosAcabados),
+        vendasPDV: window._r8PubLista(bundle.vendasPDV),
+        vendasTaps: window._r8PubLista(bundle.vendasTaps),
+        movimentacoesEstoque: window._r8PubLista(bundle.movimentacoesEstoque)
+    };
+};
+// Publica o saneado. Só sessão aprovada; sem mudança, não regrava;
+// falha NÃO trava o sync (log + aviso discreto 1x/dia) e tenta de
+// novo no próximo sync/carga. Não dispara sync (sem loop).
+window._r8PublicarRastreioPublico = function(dados) {
+    try {
+        if (!window._r8SessaoLiberada) return Promise.resolve(false);
+        var _db = window.db;
+        if (!_db || typeof _db.ref !== 'function') return Promise.resolve(false);
+        window._r8RastreioUltimosDados = dados ||
+            (typeof dadosERP !== 'undefined' ? dadosERP : null);
+        if (window._r8RastreioPublicando) { window._r8RastreioRepetir = true; return Promise.resolve(false); }
+        var arvore = window._r8MontarRastreioPublico(window._r8RastreioUltimosDados);
+        var json = JSON.stringify(arvore);
+        if (json === window._r8RastreioUltimoJson) return Promise.resolve(false);
+        window._r8RastreioPublicando = true;
+        return _db.ref('erp/rota8cervejaria/rastreioPublico').set(arvore)
+            .then(function() { window._r8RastreioUltimoJson = json; return true; })
+            .catch(function(e) {
+                R8.log.erro('rastreio-publico:publicar', e, { toast: true, tipoToast: 'aviso',
+                    umaVezPorDia: 'rastreio-publico',
+                    mensagemUsuario: 'O rastreio público (QR) não foi atualizado agora. Seus dados principais foram salvos; ele tenta de novo no próximo salvamento.' });
+                return false;
+            })
+            .then(function(ok) {
+                window._r8RastreioPublicando = false;
+                if (window._r8RastreioRepetir) {
+                    window._r8RastreioRepetir = false;
+                    return window._r8PublicarRastreioPublico(window._r8RastreioUltimosDados);
+                }
+                return ok;
+            });
+    } catch(e) {
+        window._r8RastreioPublicando = false;
+        try { R8.log.umaVezSessao('rastreio-publico:publicar', e); } catch(e2) { /* log indisponível: sync segue */ }
+        return Promise.resolve(false);
+    }
+};
+// Leitura pública de UM item saneado (sem login). Falha/ausência -> null.
+window._r8BuscarRastreioPublico = function(categoria, id) {
+    try {
+        var fbDb = window.db || (typeof firebase !== 'undefined' && firebase.apps && firebase.apps.length
+            ? firebase.database() : null);
+        if (!fbDb) return Promise.resolve(null);
+        var chaveItem = categoria === 'camaraFria' ? 'atual' : window._r8ChavePublica(id);
+        return fbDb.ref('erp/rota8cervejaria/rastreioPublico/' + categoria + '/' + chaveItem)
+            .once('value')
+            .then(function(snap){ return snap.val() || null; })
+            .catch(function(){ return null; });
+    } catch(e) { return Promise.resolve(null); }
+};
+
 // ── Backup diário no Firebase (erp/rota8cervejaria/backups/AAAA-MM-DD) ──────
 // Grava no máximo 1 vez por dia, no primeiro salvamento confirmado do dia.
 // Mantém os últimos 14 dias. Restauração é feita manualmente (não automática).
@@ -5003,6 +5234,7 @@ function _r8ChaveDia(d) {
 }
 function _r8BackupDiarioSeNecessario(_db, payload, forcar) {
     try {
+        if (!window._r8EhAdminSessao()) return; // v24: backup diário só Admin
         var chave = _r8ChaveDia();
         // Uma gravação em curso por dia (2026-12-28): conferir-ao-abrir
         // e primeiro salvamento disparavam juntos, antes da marca local
@@ -5040,6 +5272,7 @@ function _r8ConferirBackupAoAbrir() {
         var _db = window.db;
         if (!_db || typeof _db.ref !== 'function') return;
         _r8AutoBackupRotativo(JSON.parse(JSON.stringify(dadosERP)));
+        if (!window._r8EhAdminSessao()) return; // v24: conferir backup só Admin (operador sem erro)
         _db.ref('erp/rota8cervejaria/backups').orderByKey().limitToLast(1).once('value')
             .then(function(snap) {
                 var val = snap.val() || {};
@@ -5055,6 +5288,7 @@ function _r8ConferirBackupAoAbrir() {
     } catch(e) { R8.log.erro('backup:conferir-ao-abrir', e); }
 }
 function _r8LimparBackupsAntigos(_db, manter) {
+    if (!window._r8EhAdminSessao()) return; // v24: limpar backups só Admin
     _db.ref('erp/rota8cervejaria/backups').once('value').then(function(snap) {
         var chaves = Object.keys(snap.val() || {}).sort();
         var excesso = chaves.length - manter;
@@ -5172,6 +5406,7 @@ function salvarDadosFirebase(aoConcluir, _ehRetentativa) {
             window._r8SyncUltimoOk = true;
             _r8SyncLimparPendente();
             mostrarSync('sync-ok', '✓ Sincronizado');
+            if (window._r8PublicarRastreioPublico) window._r8PublicarRastreioPublico(_snap); // v24: QR saneado
             _concluirSync();
             return;
         }
@@ -5218,6 +5453,7 @@ function salvarDadosFirebase(aoConcluir, _ehRetentativa) {
                 if (window._r8SaudeRegistrarSyncOk) window._r8SaudeRegistrarSyncOk(payload._syncTs);
                 window._r8UltimoSnapshotServidor = JSON.parse(JSON.stringify(payload));
                 _r8BackupDiarioSeNecessario(_db, payload); // 1 backup por dia, no Firebase
+                if (window._r8PublicarRastreioPublico) window._r8PublicarRastreioPublico(payload); // v24: QR saneado após sync confirmado
                 if (_geracaoSync === window._r8SyncGeracao) {
                     // Auditoria (2026-12-27): entradas registradas DURANTE
                     // esta gravação (chamadores salvam e só depois chamam
@@ -5724,7 +5960,7 @@ function carregarDadosFirebase() {
         }
     } catch(e){ R8.log.erro('carregar:cache-local-corrompido', e); }
 
-    function _finalizarCarregamento(offline, cargaRealConcluida) {
+    function _finalizarCarregamento(offline, cargaRealConcluida, publicarRastreio) {
         if (typeof window._dedupCadastrosPorCodigo === 'function') window._dedupCadastrosPorCodigo();
         if (loadEl) loadEl.style.display = 'none';
         carregarERPSistema();
@@ -5741,6 +5977,7 @@ function carregarDadosFirebase() {
         // ou base local existente) — nunca do estado vazio transitório de um
         // aparelho novo ou de uma carga que falhou (2026-12-27).
         if (!offline && cargaRealConcluida && typeof _r8ConferirBackupAoAbrir === 'function') _r8ConferirBackupAoAbrir();
+        if (!offline && cargaRealConcluida && publicarRastreio && window._r8PublicarRastreioPublico) window._r8PublicarRastreioPublico(dadosERP); // v24: QR saneado após carga inicial aprovada
         if (offline) mostrarSync('sync-error', '⚠ Sem conexão — mostrando último dado salvo neste aparelho', 6000);
     }
 
@@ -5803,7 +6040,7 @@ function carregarDadosFirebase() {
                 } else {
                     _r8AvisarSeDadosVazios(localFallback);
                 }
-                _finalizarCarregamento(false, !!(fbDados || localFallback));
+                _finalizarCarregamento(false, !!(fbDados || localFallback), !!fbDados && !divergentes.length);
             })
             .catch(function(err) {
                 R8.log.erro('carregarDadosFirebase', err);
@@ -13308,35 +13545,37 @@ window._irSanitizarTanque = function(codigo) {
 //     Fria — ninguém "levou" ele ainda, não há nada a receber de volta;
 // (b) já vendido (PDV/TAP) e fisicamente fora da cervejaria — este sim é
 //     o caso de "Aguardando Retorno", onde faz sentido dar o Recebimento.
-window._r8BarrilFoiVendido = function(codigo, lote) {
+window._r8BarrilFoiVendido = function(codigo, lote, baseOpt) {
+    var base = baseOpt || dadosERP;
     if (!codigo) return false;
     // Só houve vendas parciais e ainda há chope no barril na Câmara Fria: ele não saiu de vez.
-    var _vs = (dadosERP.vendasTaps || []).concat(dadosERP.vendasPDV || []).filter(function(v){ return v.embalagemCodigo === codigo && (!lote || v.lote === lote); });
+    var _vs = (base.vendasTaps || []).concat(base.vendasPDV || []).filter(function(v){ return v.embalagemCodigo === codigo && (!lote || v.lote === lote); });
     if (_vs.length && _vs.every(function(v){ return v.parcial; })) {
-        var _pr = (dadosERP.produtosAcabados || []).find(function(p){ return p.embalagemCodigo === codigo && (!lote || p.lote === lote); });
+        var _pr = (base.produtosAcabados || []).find(function(p){ return p.embalagemCodigo === codigo && (!lote || p.lote === lote); });
         if (_pr && (_pr.camaraFria || 0) > 0.001) return false;
     }
-    var temTap = (dadosERP.vendasTaps || []).some(function(v){ return v.embalagemCodigo === codigo && (!lote || v.lote === lote); });
+    var temTap = (base.vendasTaps || []).some(function(v){ return v.embalagemCodigo === codigo && (!lote || v.lote === lote); });
     if (temTap) return true;
-    return (dadosERP.vendasPDV || []).some(function(v){ return v.embalagemCodigo === codigo && (!lote || v.lote === lote); });
+    return (base.vendasPDV || []).some(function(v){ return v.embalagemCodigo === codigo && (!lote || v.lote === lote); });
 };
-window._localizacaoAtualEmbalagem = function(b) {
+window._localizacaoAtualEmbalagem = function(b, baseOpt) {
+    var base = baseOpt || dadosERP;
     if (!b || b.status !== 'Em Uso') return '';
     var cod = b.codigo, lote = b.loteAtual || '';
 
-    var vendasTap = (dadosERP.vendasTaps || []).filter(function(v){ return v.embalagemCodigo === cod && v.lote === lote; });
-    var _vendasDoBarril = vendasTap.concat((dadosERP.vendasPDV || []).filter(function(v){ return v.embalagemCodigo === cod && v.lote === lote; }));
-    var _prodLoc = (dadosERP.produtosAcabados || []).find(function(p){ return p.embalagemCodigo === cod && p.lote === lote; });
+    var vendasTap = (base.vendasTaps || []).filter(function(v){ return v.embalagemCodigo === cod && v.lote === lote; });
+    var _vendasDoBarril = vendasTap.concat((base.vendasPDV || []).filter(function(v){ return v.embalagemCodigo === cod && v.lote === lote; }));
+    var _prodLoc = (base.produtosAcabados || []).find(function(p){ return p.embalagemCodigo === cod && p.lote === lote; });
     if (_vendasDoBarril.length && _vendasDoBarril.every(function(v){ return v.parcial; }) && _prodLoc && (_prodLoc.camaraFria || 0) > 0) return '❄️ Câmara Fria'; // só vendas parciais: o barril ainda está aqui
     if (vendasTap.length) return '🚰 TAP Rota 8';
 
-    var vendasPdv = (dadosERP.vendasPDV || []).filter(function(v){ return v.embalagemCodigo === cod && v.lote === lote; });
+    var vendasPdv = (base.vendasPDV || []).filter(function(v){ return v.embalagemCodigo === cod && v.lote === lote; });
     if (vendasPdv.length) {
         var ultimaPdv = vendasPdv[vendasPdv.length - 1];
         return '🏪 PDV — ' + (ultimaPdv.destino || 'Estabelecimento não informado');
     }
 
-    var prod = (dadosERP.produtosAcabados || []).find(function(p){ return p.embalagemCodigo === cod && p.lote === lote; });
+    var prod = (base.produtosAcabados || []).find(function(p){ return p.embalagemCodigo === cod && p.lote === lote; });
     if (prod && (prod.camaraFria || 0) > 0) return '❄️ Câmara Fria';
 
     return '📍 Local não identificado';
@@ -17707,7 +17946,7 @@ window._pubAbrirPDFFichaTanque = function() {
     catch(e) { console.warn('[R8] PDF ficha (QR tanque):', e); R8.toast.erro('Não foi possível gerar o PDF.'); }
 };
 
-function _pubCardFichaTanque(ficha) {
+function _pubCardFichaTanque(ficha, ctx) {
     var ETAPAS = { planejamento:'Planejamento', producao:'Produção', fermentacao:'Fermentação', maturacao:'Maturação', envase:'Envase', finalizado:'Finalizado' };
     var corpo;
     if (ficha) {
@@ -17726,7 +17965,7 @@ function _pubCardFichaTanque(ficha) {
             // Barris sendo envasados a partir deste lote/tanque — reaproveita
             // o mesmo bloco já usado no QR de "Localização do Lote" (Produto
             // Acabado), sem duplicar a lógica de cálculo de destino por barril.
-            + (typeof window._r8MontarLocalizacaoLote === 'function' ? window._r8MontarLocalizacaoLote(ficha) : '');
+            + (typeof window._r8MontarLocalizacaoLote === 'function' ? window._r8MontarLocalizacaoLote(ficha, ctx) : '');
     } else {
         corpo = '<p class="pub-sem-barril">Nenhuma produção em andamento neste tanque no momento.</p>';
     }
@@ -17808,17 +18047,10 @@ window.mostrarDestinoSanitizacaoPub = function(id) {
             + '</div>';
     }
 
-    try {
-        var fbDb = window.db || (firebase && firebase.apps && firebase.apps.length ? firebase.database() : null);
-        if (!fbDb) { _render((dadosERP.sanitizacoes || []).find(function(s){ return _r8IdSanitizacaoEstavel(s) === id; })); return; }
-        fbDb.ref('erp/rota8cervejaria/dados').once('value')
-            .then(function(snap) {
-                var dados = snap.val() || {};
-                var lista = Array.isArray(dados.sanitizacoes) ? dados.sanitizacoes : Object.values(dados.sanitizacoes || {});
-                _render(lista.find(function(s){ return _r8IdSanitizacaoEstavel(s) === id; }));
-            })
-            .catch(function(){ _render(null); });
-    } catch(e) { _render(null); }
+window._r8BuscarRastreioPublico('sanitizacoes', id).then(function(bundle) {
+    if (bundle && bundle.sanitizacao) { _render(bundle.sanitizacao); return; }
+    _render((dadosERP.sanitizacoes || []).find(function(s){ return _r8IdSanitizacaoEstavel(s) === id; }) || null);
+});
 };
 
 window.mostrarDestinoEquipamentoPub = function(codigo) {
@@ -17833,7 +18065,7 @@ window.mostrarDestinoEquipamentoPub = function(codigo) {
     c.style.display = 'block';
     window._qrModoAtivo = true;
 
-    function _render(equipamentos, fichas, sanitizacoes, _debug) {
+    function _render(equipamentos, fichas, sanitizacoes, _debug, ctx) {
         var t = (equipamentos || []).find(function(e){ return e.codigo === codigo; });
         if (!t) {
             c.innerHTML = '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;gap:16px;background:var(--bege);padding:32px;text-align:center">'
@@ -17872,7 +18104,7 @@ window.mostrarDestinoEquipamentoPub = function(codigo) {
                 + _pubHeaderBarril('Rastreabilidade de Tanque')
                 + _pubInfoTanque(t.codigo, t.descricao || t.tipo, t.loteAtual, ficha ? ficha.estilo : '', statusTxt)
                 + '<div class="pub-body">'
-                +   _pubCardFichaTanque(ficha)
+                +   _pubCardFichaTanque(ficha, ctx)
                 +   _pubCardSanitizacaoTanque(infoSanit, 'Aguardando Sanitização')
                 + '</div>'
                 + _pubFooter()
@@ -17910,60 +18142,23 @@ window.mostrarDestinoEquipamentoPub = function(codigo) {
     // desatualizado, mostrando "Disponível" mesmo com um lote realmente
     // ativo no tanque. Buscar direto do Firebase toda vez elimina essa
     // corrida por completo, ao custo de um pequeno atraso a mais na tela.
-    function _paraArray(v) {
-        // O Firebase Realtime Database pode devolver uma lista como objeto
-        // comum (chaves "0","1","2"...) em vez de array de verdade, se em
-        // algum momento ela ficou esparsa — isso quebraria silenciosamente
-        // qualquer .find()/.filter()/.forEach() nela. Normaliza sempre.
-        if (Array.isArray(v)) return v;
-        if (v && typeof v === 'object') return Object.keys(v).map(function(k){ return v[k]; }).filter(Boolean);
-        return [];
-    }
-    try {
-        var fbDb = window.db || (firebase && firebase.apps && firebase.apps.length ? firebase.database() : null);
-        if (!fbDb) { _render(_paraArray(dadosERP.equipamentos), _paraArray(dadosERP.fichasTecnicas), _paraArray(dadosERP.sanitizacoes)); return; }
-        // Busca cada nó SEPARADAMENTE (mesmo padrão já usado e comprovado
-        // na rastreabilidade pública de lote/barril) em vez de pedir o nó
-        // "dados" inteiro de uma vez. O Firebase só libera leitura pública
-        // dos nós específicos autorizados nas Regras — pedir o nó pai
-        // inteiro é negado para quem nunca fez login (ex.: alguém lendo o
-        // QR Code direto, sem sessão ativa), mesmo que os nós individuais
-        // sejam públicos. Isso fazia a tela mostrar "Equipamento não
-        // encontrado" só para quem não estava logado, mascarado porque num
-        // aparelho já logado no ERP a leitura passava normalmente.
-        var _buscarErrosEquip = [];
-        var _buscarEquip = function(caminho) {
-            return fbDb.ref('erp/rota8cervejaria/dados/'+caminho).once('value')
-                .then(function(snap){ return snap.val(); })
-                .catch(function(err){ _buscarErrosEquip.push(caminho+': '+(err&&err.message||err)); return null; });
-        };
-        Promise.all([
-            _buscarEquip('equipamentos'),
-            _buscarEquip('fichasTecnicas'),
-            _buscarEquip('sanitizacoes')
-        ]).then(function(vals) {
-                var dados = {
-                    equipamentos:  _paraArray(vals[0]),
-                    fichasTecnicas: _paraArray(vals[1]),
-                    sanitizacoes:  _paraArray(vals[2])
-                };
-                // Reconcilia o status/lote de cada tanque com base na Ficha
-                // Técnica e na Sanitização buscadas agora — sem isso, um
-                // acesso "a frio" (sem ninguém logado no ERP há um tempo)
-                // podia mostrar um status salvo desatualizado, já que a
-                // reconciliação normalmente só roda quando alguém abre o
-                // Controle de Tanques dentro do sistema. Passa "dados" como
-                // segundo parâmetro para reconciliar exatamente esta cópia
-                // fresca (não dá para trocar a variável global dadosERP por
-                // fora, ela é declarada com `let`).
-                if (typeof window._reconciliarStatusTanques === 'function') {
-                    try { window._reconciliarStatusTanques(true, dados); } catch(e){ console.warn('[R8] reconciliar (QR frio):', e); }
-                }
-                var _debugEquip = (!dados.equipamentos.length && _buscarErrosEquip.length) ? _buscarErrosEquip.join(' / ') : null;
-                _render(dados.equipamentos || [], dados.fichasTecnicas || [], dados.sanitizacoes || [], _debugEquip);
-            })
-            .catch(function(e){ _render([], [], [], 'Promise.all rejeitou: '+(e&&e.message||e)); });
-    } catch(e) { _render([], [], [], 'catch externo: '+(e&&e.message||e)); }
+    function _paraArray(v) { return window._r8PubLista(v); }
+    window._r8BuscarRastreioPublico('equipamentos', codigo).then(function(bundle) {
+        if (bundle && bundle.equipamento) {
+            var dados = {
+                equipamentos: _paraArray(bundle.equipamentos),
+                fichasTecnicas: _paraArray(bundle.fichasTecnicas),
+                sanitizacoes: _paraArray(bundle.sanitizacoes)
+            };
+            if (typeof window._reconciliarStatusTanques === 'function') {
+                try { window._reconciliarStatusTanques(true, dados); } catch(e){ console.warn('[R8] reconciliar (QR saneado):', e); }
+            }
+            _render(dados.equipamentos, dados.fichasTecnicas, dados.sanitizacoes, null, window._r8CtxPublico(bundle));
+            return;
+        }
+        // Fallback: só dados locais já carregados (ERP aprovado neste aparelho).
+        _render(_paraArray(dadosERP.equipamentos), _paraArray(dadosERP.fichasTecnicas), _paraArray(dadosERP.sanitizacoes));
+    });
 };
 
 // Conteúdo (sem wrapper) das Movimentações de Estoque do lote — Entrada
@@ -17971,8 +18166,8 @@ window.mostrarDestinoEquipamentoPub = function(codigo) {
 // Movimentações já usado internamente no ERP (dadosERP.movimentacoesEstoque),
 // filtrado por este lote (m.lote === lote && m.produto identifica que é uma
 // movimentação de Produto Acabado, não de insumo).
-function _pubMovimentacoesLoteConteudo(lote) {
-    var movs = (dadosERP.movimentacoesEstoque || [])
+function _pubMovimentacoesLoteConteudo(lote, ctx) {
+    var movs = ((ctx || dadosERP).movimentacoesEstoque || [])
         .filter(function(m){ return m.lote === lote && m.produto; })
         .slice().sort(function(a,b){ return (a.data||'').localeCompare(b.data||''); });
     if (!movs.length) return '<p style="color:#94a3b8;font-style:italic;text-align:center">Nenhuma movimentação registrada para este lote ainda</p>';
@@ -18009,13 +18204,13 @@ window.renderizarTeleLote = function(container, lote) {
         +'<p style="font-family:Montserrat,sans-serif;font-size:15px;color:#7a6a5a;font-style:italic">Carregando informações do lote...</p>'
         +'</div>';
 
-    function _renderComFicha(f, _debug) {
+    function _renderComFicha(f, _debug, ctx) {
         if(!f) {
             container.innerHTML='<div style="min-height:60vh;padding:60px 24px;text-align:center;background:var(--bege)"><p style="font-size:20px;color:#2c1810;font-weight:700;margin-bottom:8px">Lote não encontrado</p><p style="color:#7a6a5a;font-style:italic">Lote: '+esc(lote)+'</p><button class="pub-back-btn" style="margin:20px auto;border-color:#c49a2b;color:#a47e1f" onclick="window._qrModoAtivo=false;mostrarLandingPage()"><i class="fas fa-arrow-left"></i> Voltar</button></div>';
             return;
         }
         // ── continua a renderização ──
-        _renderizarConteudoLote(container, f);
+        _renderizarConteudoLote(container, f, ctx);
     }
 
     // Tentar primeiro nos dados já carregados (ERP logado), mas só dispensa
@@ -18027,53 +18222,11 @@ window.renderizarTeleLote = function(container, lote) {
         && dadosERP.movimentacoesEstoque && dadosERP.movimentacoesEstoque.length;
     if(fLocal && dadosOrigemDestinoOk) { _renderComFicha(fLocal); return; }
 
-    // Buscar diretamente no Firebase (acesso público): fichas + insumos
-    // (fornecedor/produtor/validade) + produtosAcabados (destino agregado do
-    // lote) + vendasPDV/vendasTaps (nome do estabelecimento de cada barril) +
-    // movimentacoesEstoque (Entrada/Saída/Saldo do lote). Cada busca é
-    // independente: se uma falhar (ex: regra de permissão faltando nesse
-    // caminho específico), as demais continuam normalmente em vez de
-    // derrubar a ficha inteira.
-    try {
-        var fbDb = window.db || (firebase && firebase.apps && firebase.apps.length ? firebase.database() : null);
-        if(!fbDb) { _renderComFicha(fLocal||null, 'fbDb indisponível (window.db='+(typeof window.db)+', firebase='+(typeof window.firebase)+')'); return; }
-        var _buscarErros = [];
-        var _buscar = function(caminho) {
-            return fbDb.ref('erp/rota8cervejaria/dados/'+caminho).once('value')
-                .then(function(snap){ return snap.val(); })
-                .catch(function(err){ _buscarErros.push(caminho+': '+(err&&err.message||err)); return null; });
-        };
-        Promise.all([
-            _buscar('fichasTecnicas'),
-            _buscar('insumos'),
-            _buscar('produtosAcabados'),
-            _buscar('vendasPDV'),
-            _buscar('vendasTaps'),
-            _buscar('movimentacoesEstoque')
-        ]).then(function(vals) {
-            var fichas = vals[0] || [];
-            if(!Array.isArray(fichas)) fichas = Object.values(fichas);
-            var insumosCad = vals[1] || [];
-            if(!Array.isArray(insumosCad)) insumosCad = Object.values(insumosCad);
-            var prodAcab = vals[2] || [];
-            if(!Array.isArray(prodAcab)) prodAcab = Object.values(prodAcab);
-            var vendasPDVFetch = vals[3] || [];
-            if(!Array.isArray(vendasPDVFetch)) vendasPDVFetch = Object.values(vendasPDVFetch);
-            var vendasTapsFetch = vals[4] || [];
-            if(!Array.isArray(vendasTapsFetch)) vendasTapsFetch = Object.values(vendasTapsFetch);
-            var movsFetch = vals[5] || [];
-            if(!Array.isArray(movsFetch)) movsFetch = Object.values(movsFetch);
-            if(!dadosERP.insumos || !dadosERP.insumos.length) dadosERP.insumos = insumosCad;
-            if(!dadosERP.produtosAcabados || !dadosERP.produtosAcabados.length) dadosERP.produtosAcabados = prodAcab;
-            if(!dadosERP.vendasPDV || !dadosERP.vendasPDV.length) dadosERP.vendasPDV = vendasPDVFetch;
-            if(!dadosERP.vendasTaps || !dadosERP.vendasTaps.length) dadosERP.vendasTaps = vendasTapsFetch;
-            if(!dadosERP.movimentacoesEstoque || !dadosERP.movimentacoesEstoque.length) dadosERP.movimentacoesEstoque = movsFetch;
-            var f = fLocal || fichas.find(function(x){ return x && x.lote === lote; });
-            var debugMsg = 'fichas.length='+fichas.length+(_buscarErros.length?' | erros: '+_buscarErros.join(' / '):'');
-            _renderComFicha(f||null, f?null:debugMsg);
-        }).catch(function(e){ _renderComFicha(fLocal||null, 'Promise.all rejeitou: '+(e&&e.message||e)); });
-    } catch(e) { _renderComFicha(fLocal||null, 'catch externo: '+(e&&e.message||e)); }
-
+    // v24: bundle saneado do lote (sem ler módulos internos).
+    window._r8BuscarRastreioPublico('lotes', lote).then(function(bundle) {
+        if (bundle && bundle.ficha) { _renderComFicha(bundle.ficha, null, window._r8CtxPublico(bundle)); return; }
+        _renderComFicha(fLocal || null, fLocal ? null : 'rastreioPublico sem este lote');
+    });
     // Encerra aqui — _renderizarConteudoLote faz o resto
     return;
 };
@@ -18085,7 +18238,8 @@ window.renderizarTeleLote = function(container, lote) {
 // Status do Envase (Iniciado/Finalizado), Código+Volume de cada
 // Barril, ABV e IBU. Sem abrir a Ficha Técnica completa.
 // ══════════════════════════════════════════════════════════
-window._r8MontarLocalizacaoLote = function(f) {
+window._r8MontarLocalizacaoLote = function(f, ctx) {
+    var base = ctx || dadosERP;
     var volumeProduzido = parseFloat(f.volume) || 0;
     var tanqueCodigo = f.tanque ? _r8CodigoTanqueDoCampo(f.tanque) : '';
     var envases = f.envases || [];
@@ -18115,14 +18269,14 @@ window._r8MontarLocalizacaoLote = function(f) {
     // (dados legados lançados só na Ficha Técnica), cai para os próprios
     // "envases" da Ficha Técnica, assumindo Câmara Fria — só teria saído de
     // lá se existisse uma venda, e venda exige o registro em produtosAcabados.
-    var produtos = (dadosERP.produtosAcabados || []).filter(function(p){ return p.lote === f.lote; });
+    var produtos = (base.produtosAcabados || []).filter(function(p){ return p.lote === f.lote; });
 
     function _destinoBarril(codigo, p) {
         var partes = [];
         if ((parseFloat(p.camaraFria) || 0) > 0.001) partes.push('Câmara Fria');
         if ((parseFloat(p.pdv) || 0) > 0.001) {
             var locais = {};
-            (dadosERP.vendasPDV || []).filter(function(v){ return v.embalagemCodigo === codigo && !v.dataRetorno; })
+            (base.vendasPDV || []).filter(function(v){ return v.embalagemCodigo === codigo && !v.dataRetorno; })
                 .forEach(function(v){ if (v.destino) locais[v.destino] = true; });
             var nomes = Object.keys(locais);
             partes.push('PDV' + (nomes.length ? ' - ' + nomes.join(', ') : ''));
@@ -18213,7 +18367,7 @@ window.mostrarLocalizacaoLotePub = function(lote) {
     c.style.display = 'block';
     window._qrModoAtivo = true;
 
-    function _render(f) {
+    function _render(f, ctx) {
         if (!f) {
             c.innerHTML = '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;gap:16px;background:#1a0f08;padding:32px;text-align:center">'
                 + '<i class="fas fa-search" style="font-size:48px;color:#c49a2b"></i>'
@@ -18232,7 +18386,7 @@ window.mostrarLocalizacaoLotePub = function(lote) {
             +   '<div class="pub-hero-estilo">' + esc(f.estilo || '') + '</div>'
             + '</div>'
             + '<div class="pub-body">'
-            +   window._r8MontarLocalizacaoLote(f)
+            +   window._r8MontarLocalizacaoLote(f, ctx)
             +   '<div class="pub-section" style="margin-top:8px;text-align:center">'
             +     '<a href="javascript:void(0)" data-r8-fn="mostrarLotePub" data-r8-arg="' + R8.esc(f.lote) + '" style="color:#c49a2b;font-size:13px;text-decoration:underline">Ver Ficha Técnica completa deste lote</a>'
             +   '</div>'
@@ -18241,21 +18395,13 @@ window.mostrarLocalizacaoLotePub = function(lote) {
             + '</div>';
     }
 
-    // Tenta local primeiro, senão busca no Firebase (mesmo padrão do restante do módulo público)
+    // Tenta local primeiro; senão, bundle saneado do lote.
     var fLocal = (dadosERP.fichasTecnicas || []).find(function(x){ return x.lote === lote; });
     if (fLocal) { _render(fLocal); return; }
-    try {
-        var fbDb = window.db || (typeof firebase !== 'undefined' && firebase.apps && firebase.apps.length ? firebase.database() : null);
-        if (!fbDb) { _render(null); return; }
-        fbDb.ref('erp/rota8cervejaria/dados/fichasTecnicas').once('value')
-            .then(function(snap){
-                var fichas = snap.val();
-                if (!fichas) { _render(null); return; }
-                if (!Array.isArray(fichas)) fichas = Object.values(fichas);
-                _render(fichas.find(function(x){ return x && x.lote === lote; }) || null);
-            })
-            .catch(function(){ _render(null); });
-    } catch(e) { _render(null); }
+    window._r8BuscarRastreioPublico('lotes', lote).then(function(bundle) {
+        if (bundle && bundle.ficha) { _render(bundle.ficha, window._r8CtxPublico(bundle)); return; }
+        _render(null);
+    });
 };
 
 // ══════════════════════════════════════════════════════════
@@ -18272,11 +18418,11 @@ window.mostrarLocalizacaoLotePub = function(lote) {
 // vinculado — ou Aguardando). Usado tanto na tela pública (QR físico do
 // barril) quanto reutilizável internamente se necessário.
 // ══════════════════════════════════════════════════════════
-window._r8StatusRastreioBarril = function(codigo, barris, sanitizacoes) {
+window._r8StatusRastreioBarril = function(codigo, barris, sanitizacoes, ctx) {
     var b = (barris || []).find(function(x){ return x && x.codigo === codigo; });
     if (!b) return null;
 
-    var vendido = window._r8BarrilFoiVendido(codigo, b.loteAtual);
+    var vendido = window._r8BarrilFoiVendido(codigo, b.loteAtual, ctx);
     var aguardandoSanit = b.status === 'Aguardando Sanitização';
     var aguardandoRetorno = b.status === 'Em Uso' && vendido;
     var envasadoEmEstoque = b.status === 'Em Uso' && !vendido;
@@ -18284,7 +18430,7 @@ window._r8StatusRastreioBarril = function(codigo, barris, sanitizacoes) {
     var statusTxt, statusCor, statusBg, localTxt;
     if (aguardandoRetorno) {
         statusTxt = '🔒 Em Uso — Aguardando Retorno'; statusCor = '#991b1b'; statusBg = '#fee2e2';
-        localTxt = window._localizacaoAtualEmbalagem(b) || '📍 Fora da cervejaria';
+        localTxt = window._localizacaoAtualEmbalagem(b, ctx) || '📍 Fora da cervejaria';
     } else if (envasadoEmEstoque) {
         statusTxt = '📦 Envasado — Em Estoque'; statusCor = '#334155'; statusBg = '#f1f5f9';
         localTxt = '❄️ Câmara Fria' + (b.loteAtual ? ' — Lote ' + R8.esc(b.loteAtual) : '');
@@ -18443,19 +18589,11 @@ window.mostrarLocalizacaoCamaraFriaPub = function() {
     }
 
     if ((dadosERP.barris || []).length) { _render(dadosERP.barris, dadosERP.vendasPDV, dadosERP.vendasTaps, dadosERP.produtosAcabados); return; }
-    try {
-        var fbDb = window.db || (typeof firebase !== 'undefined' && firebase.apps && firebase.apps.length ? firebase.database() : null);
-        if (!fbDb) { _render([], [], [], []); return; }
-        Promise.all([
-            fbDb.ref('erp/rota8cervejaria/dados/barris').once('value'),
-            fbDb.ref('erp/rota8cervejaria/dados/vendasPDV').once('value'),
-            fbDb.ref('erp/rota8cervejaria/dados/vendasTaps').once('value'),
-            fbDb.ref('erp/rota8cervejaria/dados/produtosAcabados').once('value')
-        ]).then(function(snaps){
-            var norm = function(v){ v = v || []; return Array.isArray(v) ? v : Object.values(v); };
-            _render(norm(snaps[0].val()), norm(snaps[1].val()), norm(snaps[2].val()), norm(snaps[3].val()));
-        }).catch(function(){ _render([], [], [], []); });
-    } catch(e) { _render([], [], [], []); }
+    window._r8BuscarRastreioPublico('camaraFria', 'atual').then(function(bundle) {
+        bundle = bundle || {};
+        _render(window._r8PubLista(bundle.barris), window._r8PubLista(bundle.vendasPDV),
+            window._r8PubLista(bundle.vendasTaps), window._r8PubLista(bundle.produtosAcabados));
+    });
 };
 
 window.mostrarDestinoBarrilPub = function(codigo) {
@@ -18470,8 +18608,8 @@ window.mostrarDestinoBarrilPub = function(codigo) {
     c.style.display = 'block';
     window._qrModoAtivo = true;
 
-    function _render(fichas, produtosAcabados, vendasPDV, vendasTaps, barris, sanitizacoes) {
-        var infoStatus = window._r8StatusRastreioBarril(codigo, barris, sanitizacoes);
+    function _render(fichas, produtosAcabados, vendasPDV, vendasTaps, barris, sanitizacoes, ctx) {
+        var infoStatus = window._r8StatusRastreioBarril(codigo, barris, sanitizacoes, ctx);
         var prod = (produtosAcabados || []).find(function(p){ return p.embalagemCodigo === codigo; });
         var b = infoStatus ? infoStatus.barril : null;
         var codigoTxt = b ? (codigo + (b.tipo ? ' ' + b.tipo : '') + (b.capacidade ? ' ' + b.capacidade : '')) : codigo;
@@ -18539,22 +18677,15 @@ window.mostrarDestinoBarrilPub = function(codigo) {
     }
 
     var pLocal = (dadosERP.produtosAcabados || []).find(function(p){ return p.embalagemCodigo === codigo; });
-    if (pLocal) { _render(dadosERP.fichasTecnicas, dadosERP.produtosAcabados, dadosERP.vendasPDV, dadosERP.vendasTaps, dadosERP.barris, dadosERP.sanitizacoes); return; }
-    try {
-        var fbDb = window.db || (typeof firebase !== 'undefined' && firebase.apps && firebase.apps.length ? firebase.database() : null);
-        if (!fbDb) { _render([], [], [], [], [], []); return; }
-        Promise.all([
-            fbDb.ref('erp/rota8cervejaria/dados/fichasTecnicas').once('value'),
-            fbDb.ref('erp/rota8cervejaria/dados/produtosAcabados').once('value'),
-            fbDb.ref('erp/rota8cervejaria/dados/vendasPDV').once('value'),
-            fbDb.ref('erp/rota8cervejaria/dados/vendasTaps').once('value'),
-            fbDb.ref('erp/rota8cervejaria/dados/barris').once('value'),
-            fbDb.ref('erp/rota8cervejaria/dados/sanitizacoes').once('value')
-        ]).then(function(snaps){
-            var norm = function(v){ v = v || []; return Array.isArray(v) ? v : Object.values(v); };
-            _render(norm(snaps[0].val()), norm(snaps[1].val()), norm(snaps[2].val()), norm(snaps[3].val()), norm(snaps[4].val()), norm(snaps[5].val()));
-        }).catch(function(){ _render([], [], [], [], [], []); });
-    } catch(e) { _render([], [], [], [], [], []); }
+    var bLocalPub = (dadosERP.barris || []).find(function(b){ return b.codigo === codigo; });
+    if (pLocal || bLocalPub) { _render(dadosERP.fichasTecnicas, dadosERP.produtosAcabados, dadosERP.vendasPDV, dadosERP.vendasTaps, dadosERP.barris, dadosERP.sanitizacoes); return; }
+    window._r8BuscarRastreioPublico('barris', codigo).then(function(bundle) {
+        bundle = bundle || {};
+        _render(window._r8PubLista(bundle.fichasTecnicas), window._r8PubLista(bundle.produtosAcabados),
+            window._r8PubLista(bundle.vendasPDV), window._r8PubLista(bundle.vendasTaps),
+            window._r8PubLista(bundle.barris), window._r8PubLista(bundle.sanitizacoes),
+            window._r8CtxPublico(bundle));
+    });
 };
 
 // ══════════════════════════════════════════════════════════
@@ -18616,21 +18747,15 @@ window.mostrarDestinoVendaPub = function(id) {
 
     var vLocal = (dadosERP.vendasPDV || []).find(function(x){ return x.id === id; }) || (dadosERP.vendasTaps || []).find(function(x){ return x.id === id; });
     if (vLocal) { _render(dadosERP.fichasTecnicas, dadosERP.vendasPDV, dadosERP.vendasTaps); return; }
-    try {
-        var fbDb = window.db || (typeof firebase !== 'undefined' && firebase.apps && firebase.apps.length ? firebase.database() : null);
-        if (!fbDb) { _render([], [], []); return; }
-        Promise.all([
-            fbDb.ref('erp/rota8cervejaria/dados/fichasTecnicas').once('value'),
-            fbDb.ref('erp/rota8cervejaria/dados/vendasPDV').once('value'),
-            fbDb.ref('erp/rota8cervejaria/dados/vendasTaps').once('value')
-        ]).then(function(snaps){
-            var norm = function(v){ v = v || []; return Array.isArray(v) ? v : Object.values(v); };
-            _render(norm(snaps[0].val()), norm(snaps[1].val()), norm(snaps[2].val()));
-        }).catch(function(){ _render([], [], []); });
-    } catch(e) { _render([], [], []); }
+    window._r8BuscarRastreioPublico('vendas', id).then(function(bundle) {
+        bundle = bundle || {};
+        _render(window._r8PubLista(bundle.fichasTecnicas), window._r8PubLista(bundle.vendasPDV),
+            window._r8PubLista(bundle.vendasTaps));
+    });
 };
 
-function _renderizarConteudoLote(container, f) {
+function _renderizarConteudoLote(container, f, ctx) {
+    var base = ctx || dadosERP;
     var lote = f.lote;
     if(!f) { return; }
 
@@ -18642,7 +18767,7 @@ function _renderizarConteudoLote(container, f) {
     var insumosHTML = insumos.length
         ? '<div style="overflow-x:auto"><table class="pub-table"><thead><tr><th>Código</th><th>Descrição</th><th>Qtd.</th><th>Fornecedor</th><th>Prod/Fab</th><th>Lote Insumo</th><th>Validade</th></tr></thead><tbody>'
             + insumos.map(function(i){
-                var cad = i.origemRegistrada ? i : (window._r8LotesDoCodigo(i.codigo).length > 1 ? null : (dadosERP.insumos||[]).find(function(x){ return x.codigo === i.codigo; }));
+                var cad = (i.origemRegistrada && base === dadosERP) ? i : ((base.insumos||[]).find(function(x){ return x.codigo === i.codigo; }) || null); // v24: saneado sem fornecedor
                 return '<tr><td>'+esc(i.codigo)+'</td><td>'+esc(i.descricao)+'</td><td>'+esc(i.quantidade)+(i.unidade?' '+esc(i.unidade):'')+'</td><td>'+(cad&&cad.fornecedor?esc(cad.fornecedor):'—')+'</td><td>'+(cad&&(cad.produtor||cad.fabricante)?esc(cad.produtor||cad.fabricante):'—')+'</td><td>'+(cad&&cad.lote?esc(cad.lote):'—')+'</td><td>'+(cad&&cad.validade?esc(formatarData(cad.validade)):'—')+'</td></tr>';
             }).join('')
             + '</tbody></table></div>'
@@ -18678,7 +18803,7 @@ function _renderizarConteudoLote(container, f) {
 
     // Destino — resumo agregado por localização (Câmara Fria/PDV/TAP), mantido
     // automaticamente pelo sistema a cada venda registrada
-    var prodAcab = (dadosERP.produtosAcabados||[]).find(function(p){ return p.lote===f.lote; });
+    var prodAcab = (base.produtosAcabados||[]).find(function(p){ return p.lote===f.lote; });
     var destinoHTML;
     if(prodAcab) {
         var cf = prodAcab.camaraFria||0, pdvL = prodAcab.pdv||0, tapL = prodAcab.taps||0;
@@ -18719,8 +18844,8 @@ function _renderizarConteudoLote(container, f) {
         +   '<h2 class="pub-group-title"><i class="fas fa-beer-mug-empty"></i> Produto</h2>'
         +   ((f.caracteristicasPersonalizadas&&f.caracteristicasPersonalizadas.trim()) ? '<div class="pub-section"><h3 class="pub-sec-title"><i class="fas fa-wine-glass-alt"></i> Perfil Sensorial</h3><div class="pub-card"><p class="pub-sensorial">'+esc(f.caracteristicasPersonalizadas.trim())+'</p></div></div>' : (estiloInfo ? '<div class="pub-section"><h3 class="pub-sec-title"><i class="fas fa-wine-glass-alt"></i> Perfil Sensorial</h3><div class="pub-card"><p class="pub-sensorial">'+esc(estiloInfo.sensorial)+'</p><p style="text-align:center;margin-top:10px;font-size:13px;color:#94a3b8;font-style:italic">✦ '+esc(estiloInfo.origem)+' · ABV: '+esc(estiloInfo.abv)+'</p></div></div>' : ''))
         +   '<div class="pub-section" id="pub-destino-lote"><h3 class="pub-sec-title"><i class="fas fa-truck"></i> Destino do Lote</h3><div class="pub-card">'+destinoHTML+'</div></div>'
-        +   '<div class="pub-section"><h3 class="pub-sec-title"><i class="fas fa-beer-mug-empty"></i> Barris — Destino de Cada Unidade</h3><div class="pub-card">'+(typeof window._r8MontarLocalizacaoLote==='function' ? window._r8MontarLocalizacaoLote(f) : '')+'</div></div>'
-        +   '<div class="pub-section"><h3 class="pub-sec-title"><i class="fas fa-exchange-alt"></i> Movimentações do Lote</h3><div class="pub-card">'+_pubMovimentacoesLoteConteudo(f.lote)+'</div></div>'
+        +   '<div class="pub-section"><h3 class="pub-sec-title"><i class="fas fa-beer-mug-empty"></i> Barris — Destino de Cada Unidade</h3><div class="pub-card">'+(typeof window._r8MontarLocalizacaoLote==='function' ? window._r8MontarLocalizacaoLote(f, base) : '')+'</div></div>'
+        +   '<div class="pub-section"><h3 class="pub-sec-title"><i class="fas fa-exchange-alt"></i> Movimentações do Lote</h3><div class="pub-card">'+_pubMovimentacoesLoteConteudo(f.lote, base)+'</div></div>'
         +   '<div class="pub-section"><h3 class="pub-sec-title"><i class="fas fa-user-check"></i> Responsável</h3><div class="pub-card"><div class="pub-resp-box"><div class="pub-resp-icon"><i class="fas fa-user"></i></div><div><div class="pub-resp-name">'+esc(f.responsavel||'—')+'</div><div class="pub-resp-sub">Mestre Cervejeiro — Rota 8 Cervejaria</div></div></div></div></div>'
         +   '<div class="pub-section"><h3 class="pub-sec-title"><i class="fas fa-qrcode"></i> Autenticidade</h3><div class="pub-card"><div class="pub-qr-box"><div id="_pubQrImg" style="min-height:60px;display:flex;align-items:center;justify-content:center"><i class="fas fa-spinner fa-spin" style="color:#94a3b8;font-size:24px"></i></div><div class="pub-auth-code">'+esc(f.lote)+'</div><p class="pub-auth-text">Este QR Code certifica a autenticidade e rastreabilidade<br>deste lote produzido pela Rota 8 Cervejaria.</p></div></div></div>'
         + '</div>'
@@ -19010,15 +19135,9 @@ window.renderizarCervejaPub = function(container, lote) {
     var locais = (typeof dadosERP !== 'undefined' && dadosERP && dadosERP.fichasTecnicas) || [];
     var fLocal = locais.find(function(x) { return x && String(x.lote) === String(lote); });
     if (fLocal) { _render(fLocal); return; }
-    try {
-        var fbDb = window.db || (window.firebase && firebase.apps && firebase.apps.length ? firebase.database() : null);
-        if (!fbDb) { _render(null); return; }
-        fbDb.ref('erp/rota8cervejaria/dados/fichasTecnicas').once('value').then(function(snap) {
-            var v = snap.val() || [];
-            if (!Array.isArray(v)) v = Object.values(v);
-            _render(v.find(function(x) { return x && String(x.lote) === String(lote); }) || null);
-        }).catch(function() { _render(null); });
-    } catch (e) { _render(null); }
+    window._r8BuscarRastreioPublico('lotes', lote).then(function(bundle) {
+        _render(bundle && bundle.ficha ? bundle.ficha : null);
+    });
 };
 window.mostrarCervejaPub = function(lote) {
     [ 'loginFirebaseContainer', 'erpSystemContainer', 'estiloPublicoContainer',  'firebaseLoading'].forEach(function(id) {
@@ -19112,10 +19231,7 @@ window.abrirFichaTecnicaPublica = function(lote) {
                 + '</div>';
             return;
         }
-        // Carregar dados no dadosERP temporariamente para o gerarPDFFichaLayout funcionar
-        if(!dadosERP.fichasTecnicas) dadosERP.fichasTecnicas = [];
-        var idx = dadosERP.fichasTecnicas.findIndex(function(x){ return x.lote === f.lote; });
-        if(idx === -1) dadosERP.fichasTecnicas.push(f);
+        // v24: ficha saneada não entra no dadosERP (não contamina o ERP).
         // Mostrar tela com botão de download + preview
         c.innerHTML = '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;gap:24px;background:#1a0f08;padding:32px;text-align:center">'
             + '<div style="background:#c49a2b;width:72px;height:72px;border-radius:50%;display:flex;align-items:center;justify-content:center">'
@@ -19136,32 +19252,11 @@ window.abrirFichaTecnicaPublica = function(lote) {
         }, 100);
     }
 
-    // Sempre buscar direto do Firebase para garantir dados mais recentes
-    // Não usar cache local que pode estar desatualizado
-
-    // Buscar no Firebase
-    try {
-        var fbDb = window.db;
-        if(!fbDb && typeof firebase !== 'undefined' && firebase.apps && firebase.apps.length) {
-            fbDb = firebase.database();
-        }
-        if(!fbDb) { _gerarPDF(null); return; }
-        fbDb.ref('erp/rota8cervejaria/dados/fichasTecnicas').once('value')
-            .then(function(snap) {
-                var fichas = snap.val();
-                if(!fichas) { _gerarPDF(null); return; }
-                if(!Array.isArray(fichas)) fichas = Object.values(fichas);
-                var f = fichas.find(function(x){ return x && x.lote === lote; });
-                _gerarPDF(f || null);
-            })
-            .catch(function(err) {
-                console.error('Firebase erro:', err);
-                _gerarPDF(null);
-            });
-    } catch(e) {
-        console.error('Erro:', e);
-        _gerarPDF(null);
-    }
+    var fLocalPdf = (dadosERP.fichasTecnicas || []).find(function(x){ return x && x.lote === lote; });
+    if (fLocalPdf) { _gerarPDF(fLocalPdf); return; }
+    window._r8BuscarRastreioPublico('lotes', lote).then(function(bundle) {
+        _gerarPDF(bundle && bundle.ficha ? bundle.ficha : null);
+    });
 };
 
 // ══════════════════════════════════════════════════════════
@@ -19208,19 +19303,9 @@ window.abrirBarrilPublico = function(codigo) {
     var barrisLocal = dadosERP.barris || [];
     var bLocal = barrisLocal.find(function(x){ return x.codigo === codigo; });
     if(bLocal) { _tratarBarril(bLocal); return; }
-
-    try {
-        var fbDb = window.db || (firebase && firebase.apps && firebase.apps.length ? firebase.database() : null);
-        if(!fbDb) { _tratarBarril(null); return; }
-        fbDb.ref('erp/rota8cervejaria/dados/barris').once('value')
-            .then(function(snap) {
-                var barris = snap.val() || [];
-                if(!Array.isArray(barris)) barris = Object.values(barris);
-                var b = barris.find(function(x){ return x && x.codigo === codigo; });
-                _tratarBarril(b || null);
-            })
-            .catch(function(){ _tratarBarril(null); });
-    } catch(e) { _tratarBarril(null); }
+    window._r8BuscarRastreioPublico('barris', codigo).then(function(bundle) {
+        _tratarBarril(bundle && bundle.barril ? bundle.barril : null);
+    });
 };
 
 // ═══════════════════════════════════════════════════════
