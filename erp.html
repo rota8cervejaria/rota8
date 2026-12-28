@@ -28,7 +28,7 @@
     // aparelhos (link, app, qualquer celular/tablet), assim que tiverem
     // internet — sem nenhuma ação do usuário.
     // ══════════════════════════════════════════════════════════════════
-    window.R8_BUILD = '2026-12-28-1';
+    window.R8_BUILD = '2026-12-28-2';
     // Endereço público do sistema (usado nos QR Codes de lote, barril, equipamento e câmara fria). Para trocar de domínio, altere só esta linha.
     window.R8_URL_PUBLICA = 'https://rota8cervejaria.com.br';
     // Data de hoje (AAAA-MM-DD) no horário LOCAL — toISOString() usa UTC e, depois das 21h no Brasil, devolvia amanhã.
@@ -25775,8 +25775,68 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
     // seletor de entrega até o Administrador confirmar o pagamento aqui
     // (statusPagamento vira 'confirmado'). Assinante legado/sem o campo
     // continua ativo, como sempre foi.
-    function aguardandoPix(c) { return !!c && c.tipo === 'ASSINANTE' && c.statusPagamento === 'aguardando_pix'; }
-    function assinanteAtivo(c) { return !!c && c.tipo === 'ASSINANTE' && c.ativo !== false && !aguardandoPix(c); }
+    // v19 (decisão de Joacir, 28/12/2026): reserva aguardando PIX vale
+    // 48 horas desde criadoEm. Vencido o prazo, o cadastro passa a
+    // expirado (statusPagamento 'expirado_pix') SEM ser apagado: sai de
+    // aguardando/ativos/seletor de entrega, aparece em "Expirados" e o
+    // Administrador ainda pode confirmar o pagamento ou excluir.
+    var PRAZO_PIX_MS = 48 * 60 * 60 * 1000;
+    function prazoPixMs(c) {
+        var t = c && c.criadoEm ? Date.parse(c.criadoEm) : NaN;
+        return isNaN(t) ? null : t + PRAZO_PIX_MS;
+    }
+    function expiradoPix(c) {
+        if (!c || c.tipo !== 'ASSINANTE') return false;
+        if (c.statusPagamento === 'expirado_pix') return true;
+        if (c.statusPagamento !== 'aguardando_pix') return false;
+        var prazo = prazoPixMs(c);
+        return prazo !== null && Date.now() > prazo;
+    }
+    function aguardandoPix(c) { return !!c && c.tipo === 'ASSINANTE' && c.statusPagamento === 'aguardando_pix' && !expiradoPix(c); }
+    function assinanteAtivo(c) { return !!c && c.tipo === 'ASSINANTE' && c.ativo !== false && !aguardandoPix(c) && !expiradoPix(c); }
+    function textoPrazoRestantePix(c) {
+        var prazo = prazoPixMs(c);
+        if (prazo === null) return '';
+        var restante = prazo - Date.now();
+        if (restante <= 0) return '';
+        var horas = Math.floor(restante / 3600000);
+        var minutos = Math.floor((restante % 3600000) / 60000);
+        var quando = new Date(prazo).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+        return 'Prazo do PIX: restam ' + horas + 'h' + (minutos < 10 ? '0' : '') + minutos + 'min (expira em ' + quando + ')';
+    }
+    // Transição aguardando -> expirado, uma vez só: expiradoEm é
+    // determinístico (criadoEm + 48h) e o registro de Auditoria também
+    // (mesmo ts/usuário/detalhe em qualquer aparelho), então dois
+    // aparelhos expirando o mesmo cadastro geram o MESMO estado e o
+    // MESMO registro — a união da Auditoria deduplica e não há
+    // conflito nem loop. Reabrir não registra de novo: o status já
+    // gravado é 'expirado_pix' e nada vence outra vez.
+    function expirarAguardandoPixVencidos() {
+        var arr = todos();
+        var vencidos = arr.filter(function(c) {
+            return c.tipo === 'ASSINANTE' && c.statusPagamento === 'aguardando_pix' && expiradoPix(c);
+        });
+        if (!vencidos.length) return 0;
+        vencidos.forEach(function(c) {
+            c.statusPagamento = 'expirado_pix';
+            c.expiradoEm = new Date(prazoPixMs(c)).toISOString();
+        });
+        dadosERP.clientes = arr;
+        if (typeof window._r8SyncMesclarAuditoria === 'function') {
+            var registros = vencidos.map(function(c) {
+                return {
+                    ts: c.expiradoEm,
+                    usuario: 'sistema (automático)',
+                    modulo: 'Clientes',
+                    acao: 'expirar_pix',
+                    detalhe: 'ASSINANTE — ' + (c.nome || '') + ' (' + c.id + ') · reserva expirada após 48h sem pagamento do PIX'
+                };
+            });
+            dadosERP.auditoria = window._r8SyncMesclarAuditoria(dadosERP.auditoria, registros, dadosERP._auditoriaLimpaEm);
+        }
+        salvarTudo();
+        return vencidos.length;
+    }
     function dataHoraBR(v) {
         var s = String(v || '');
         var m = s.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/);
@@ -25841,11 +25901,14 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
     }
 
     function pintarAssinantes(box) {
+        expirarAguardandoPixVencidos(); // v19: vence 48h -> Expirados (sem apagar)
         // Item 2 v18: a fila mostra os aguardando_pix reais (em clientes,
         // vindos da landing) e, sem duplicar, os pedidos legados de
         // clientes_pendentes que ainda existirem (fluxo antigo).
         var aguardando = todos().filter(aguardandoPix)
             .sort(function(a, b) { return String(b.criadoEm || '').localeCompare(String(a.criadoEm || '')); });
+        var expirados = todos().filter(expiradoPix)
+            .sort(function(a, b) { return String(b.expiradoEm || b.criadoEm || '').localeCompare(String(a.expiradoEm || a.criadoEm || '')); });
         var idsAguardando = {};
         aguardando.forEach(function(c) { if (c.origemPendenteId) idsAguardando[c.origemPendenteId] = 1; });
         var legados = pendentes.filter(function(p) { return !idsAguardando[p._id]; });
@@ -25857,6 +25920,7 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
                 + '<div style="font-weight:800;font-size:15px;letter-spacing:.4px;color:#2c1810;margin-bottom:8px">' + esc(tituloPlano(c)) + ' <span style="background:#fef3c7;color:#92400e;border-radius:999px;padding:2px 8px;font-size:11px;letter-spacing:0">Aguardando PIX</span></div>'
                 + linhasCliente(c)
                 + linhasAssinatura(c)
+                + (textoPrazoRestantePix(c) ? '<div style="font-size:13px;font-weight:700;color:#92400e;margin-top:6px">' + esc(textoPrazoRestantePix(c)) + '</div>' : '')
                 + '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">'
                 +   (ehAdmin ? '<button data-r8-fn="_r8ConfirmarPagamentoAssinante" data-r8-arg="' + esc(c.id) + '" style="flex:1;min-width:160px;padding:9px;background:#15803d;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">Confirmar pagamento</button>' : '')
                 +   '<button data-r8-fn="_cliExcluir" data-r8-arg="' + esc(c.id) + '" style="padding:9px 12px;background:#fff;color:#b91c1c;border:1px solid #fecaca;border-radius:8px;font-size:12px;cursor:pointer">Excluir</button>'
@@ -25874,7 +25938,21 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
                 +   '<button data-r8-fn="_r8RejeitarAssinante" data-r8-arg="' + esc(p._id) + '" style="flex:1;padding:9px;background:#fff;color:#b91c1c;border:1px solid #fecaca;border-radius:8px;font-weight:700;cursor:pointer">Rejeitar</button>'
                 + '</div></div>';
         }).join('');
-        var ativos = todos().filter(assinanteAtivo); // item 2 v18: aguardando_pix não é ativo
+        h += '<div style="font-weight:800;font-size:13px;color:#2c1810;margin:18px 0 8px">Expirados (' + expirados.length + ')</div>';
+        if (!expirados.length) h += '<p style="color:#7a6a5a;font-size:13px;margin-bottom:14px">Nenhum cadastro expirado.</p>';
+        h += expirados.map(function(c) {
+            var expirouEm = c.expiradoEm || (prazoPixMs(c) !== null ? new Date(prazoPixMs(c)).toISOString() : '');
+            return '<div style="background:#fff;border:2px solid #d6c7b2;border-radius:12px;padding:12px;margin-bottom:8px;opacity:.85">'
+                + '<div style="font-weight:800;font-size:15px;letter-spacing:.4px;color:#2c1810;margin-bottom:8px">' + esc(tituloPlano(c)) + ' <span style="background:#f3f4f6;color:#6b7280;border-radius:999px;padding:2px 8px;font-size:11px;letter-spacing:0">Expirado</span></div>'
+                + linhasCliente(c)
+                + linhasAssinatura(c)
+                + (expirouEm ? '<div style="font-size:13px;font-weight:700;color:#6b7280;margin-top:6px">Expirou em ' + esc(dataHoraBR(expirouEm)) + ' (48h sem pagamento do PIX)</div>' : '')
+                + '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">'
+                +   (ehAdmin ? '<button data-r8-fn="_r8ConfirmarPagamentoAssinante" data-r8-arg="' + esc(c.id) + '" style="flex:1;min-width:160px;padding:9px;background:#15803d;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">Confirmar pagamento</button>' : '')
+                +   '<button data-r8-fn="_cliExcluir" data-r8-arg="' + esc(c.id) + '" style="padding:9px 12px;background:#fff;color:#b91c1c;border:1px solid #fecaca;border-radius:8px;font-size:12px;cursor:pointer">Excluir</button>'
+                + '</div></div>';
+        }).join('');
+        var ativos = todos().filter(assinanteAtivo); // item 2 v18: aguardando_pix não é ativo; v19: expirado também não
         h += '<div style="font-weight:800;font-size:13px;color:#2c1810;margin:18px 0 8px">Assinantes ativos (' + ativos.length + ')</div>';
         if (!ativos.length) h += '<p style="color:#7a6a5a;font-size:13px">Nenhum assinante ativo ainda.</p>';
         h += ativos.map(function(c) {
@@ -26002,19 +26080,21 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
         if (!window._r8ExigirAdmin('Confirmar pagamento é restrito a Administradores.')) return;
         var arr = todos();
         var c = arr.find(function(x) { return x.id === id; });
-        if (!c || !aguardandoPix(c)) { R8.toast.aviso('Assinante não está aguardando pagamento.'); return; }
+        if (!c || (!aguardandoPix(c) && !expiradoPix(c))) { R8.toast.aviso('Assinante não está aguardando pagamento.'); return; }
+        var estavaExpirado = expiradoPix(c);
         var hoje = (c.valorHoje !== undefined && c.valorHoje !== null) ? c.valorHoje : c.total;
         window.confirmarAcao({
             titulo: 'Confirmar pagamento',
-            msg: 'Confirmou o Pix de ' + (c.nome || 'assinante') + (hoje !== undefined && hoje !== null && hoje !== '' ? ' (' + brl(hoje) + ' de hoje)' : '') + '? Ele passa a assinante ativo e pode receber entrega.',
+            msg: 'Confirmou o Pix de ' + (c.nome || 'assinante') + (hoje !== undefined && hoje !== null && hoje !== '' ? ' (' + brl(hoje) + ' de hoje)' : '') + (estavaExpirado ? ' A reserva já tinha expirado (48h), mas o cadastro foi mantido.' : '') + '? Ele passa a assinante ativo e pode receber entrega.',
             labelOk: 'Confirmar pagamento',
             onConfirm: function() {
                 c.statusPagamento = 'confirmado';
                 c.pagamentoConfirmadoEm = new Date().toISOString();
+                delete c.expiradoEm;
                 c.ativo = true;
                 dadosERP.clientes = arr;
                 if (typeof registrarAuditoria === 'function')
-                    registrarAuditoria('Clientes', 'confirmar_pagamento', 'ASSINANTE — ' + (c.nome || '') + ' (' + id + ')' + (hoje !== undefined && hoje !== null && hoje !== '' ? ' · hoje ' + brl(hoje) : ''));
+                    registrarAuditoria('Clientes', 'confirmar_pagamento', 'ASSINANTE — ' + (c.nome || '') + ' (' + id + ')' + (hoje !== undefined && hoje !== null && hoje !== '' ? ' · hoje ' + brl(hoje) : '') + (estavaExpirado ? ' · após expiração de 48h' : ''));
                 salvarTudo();
                 R8.toast.ok('Pagamento confirmado — assinante ativo.');
                 window._renderClientes();
@@ -26085,7 +26165,7 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
         var cliSel = document.getElementById('vendaCli' + canal);
         if (!cliSel || !tipo) return;
         // Item 2 v18: assinante aguardando_pix não é selecionável p/ entrega.
-        var lista = todos().filter(function(c) { return c.tipo === tipo && c.ativo !== false && !aguardandoPix(c); });
+        var lista = todos().filter(function(c) { return c.tipo === tipo && c.ativo !== false && !aguardandoPix(c) && !expiradoPix(c); });
         cliSel.innerHTML = lista.length
             ? '<option value="">Selecione o cliente</option>' + lista.map(function(c) {
                 return '<option value="' + esc(c.id) + '">' + esc(c.nome) + (c.cidade ? ' — ' + esc(c.cidade) : '') + '</option>';
@@ -26142,6 +26222,7 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
         if (!loteChave) { R8.toast.aviso('Selecione o lote.'); return; }
         if (!destino) { R8.toast.aviso('Selecione o assinante.'); return; }
         var _cliEntrega = clienteId ? todos().find(function(x) { return x.id === clienteId; }) : null;
+        if (_cliEntrega && expiradoPix(_cliEntrega)) { R8.toast.aviso('Assinante com reserva expirada (48h sem PIX) — confirme o pagamento em Clientes > Assinantes > Expirados antes da entrega.'); return; }
         if (_cliEntrega && aguardandoPix(_cliEntrega)) { R8.toast.aviso('Assinante aguardando pagamento (Pix) — confirme o pagamento em Clientes > Assinantes antes da entrega.'); return; }
         if (!data) { R8.toast.aviso('Informe a data.'); return; }
         if (isNaN(qtd) || qtd <= 0) { R8.toast.aviso('Informe uma quantidade válida.'); return; }
@@ -26208,7 +26289,7 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
             doc.text(g.titulo + ' (' + itens.length + ')', 14, y);
             var body = itens.map(function(c) {
                 var end = [c.rua, c.numero].filter(Boolean).join(', ') + (c.bairro ? ' - ' + c.bairro : '') + (c.cidade ? ' - ' + c.cidade : '');
-                var sit = (c.tipo === 'ASSINANTE' && c.statusPagamento === 'aguardando_pix') ? 'Aguardando pagamento (Pix)' : (c.ativo === false ? 'Inativo' : 'Ativo');
+                var sit = expiradoPix(c) ? 'Expirado (48h sem PIX)' : (aguardandoPix(c) ? 'Aguardando pagamento (Pix)' : (c.ativo === false ? 'Inativo' : 'Ativo'));
                 var linha = [c.nome || '—', c.documento || '—', c.celular || '—', end || '—'];
                 if (g.tipo === 'TAP') linha.push((c.prazoBarrilDias || 30) + ' dias');
                 if (g.tipo === 'ASSINANTE') linha.push(c.plano || '—');
