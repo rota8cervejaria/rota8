@@ -28,7 +28,7 @@
     // aparelhos (link, app, qualquer celular/tablet), assim que tiverem
     // internet — sem nenhuma ação do usuário.
     // ══════════════════════════════════════════════════════════════════
-    window.R8_BUILD = '2026-12-28-11';
+    window.R8_BUILD = '2026-12-28-17';
     // Endereço público do sistema (usado nos QR Codes de lote, barril, equipamento e câmara fria). Para trocar de domínio, altere só esta linha.
     window.R8_URL_PUBLICA = 'https://rota8cervejaria.com.br';
     // Data de hoje (AAAA-MM-DD) no horário LOCAL — toISOString() usa UTC e, depois das 21h no Brasil, devolvia amanhã.
@@ -22273,6 +22273,15 @@ if(document.readyState === 'loading'){
             </div>
         </div>
 
+        <div class="rel-card">
+            <div class="rel-ico" style="background:#fef3c7"><i class="fas fa-users" style="color:#8a6414"></i></div>
+            <div style="flex:1;min-width:0">
+                <div style="font-weight:700;font-size:13px;color:#2c1810">Assinantes</div>
+                <div style="font-size:12px;color:#888;margin-top:2px">Cliente, cidade, plano e WhatsApp de todos os assinantes do clube.</div>
+                <button class="rel-btn" style="background:#8a6414;color:#fff" onclick="window.gerarPDFRelatorioAssinantes()"><i class="fas fa-file-pdf"></i> Gerar PDF</button>
+            </div>
+        </div>
+
         <!-- Produção -->
         <div style="font-size:10px;font-weight:700;color:#2c1810;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px"><i class="fas fa-clipboard-list" style="color:#d97706" aria-hidden="true"></i> Produção</div>
 
@@ -26107,7 +26116,7 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
         if (aba === 'ASSINANTE') return carregarAssinantes(box);
         pintarCadastro(box);
     };
-    window._cliTab = function(t) { aba = t; editandoId = null; window._renderClientes(); };
+    window._cliTab = function(t) { aba = t; editandoId = null; if (t === 'ASSINANTE') { assinantesGrupo = null; assinanteAbertoId = null; assinanteAbertaSituacao = null; } window._renderClientes(); };
 
     // ── ASSINANTES: fila de pagamento (Firebase) + ativos (ERP) ──
     function carregarAssinantes(box) {
@@ -26127,7 +26136,11 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
     // ── Clube mensal (caso pontual 28/12/2026) ──
     // Assinante confirmado ganha ciclo de parcelas/remessas mensais:
     // semestral 6, anual 12. Parcelado: parcela+frete todo mês.
-    // À vista: plano pago no mês 1, meses seguintes só o frete do envio.
+    // À vista (regra de Joacir, 28/12/2026): cobrança inicial contempla
+    // plano + frete de TODOS os meses (frete x 6 ou x 12); meses
+    // seguintes sem cobrança, só registrar envio. Ciclos já existentes
+    // e migrações de cadastros antigos NÃO são recobrados (freteTotal
+    // só entra em confirmação nova cujo valor de hoje já inclui o total).
     // Cada mês: aguardando -> confirmado (Admin, Auditoria, Financeiro)
     // -> enviado (data). Envio/entrega só com o mês confirmado.
     function clubeMeses(c) {
@@ -26151,21 +26164,26 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
         d.setDate(Math.min(dia, ultimo));
         return d.toISOString();
     }
-    function clubeCriarCiclo(c, inicioIso, mes1Confirmado) {
+    function clubeCriarCiclo(c, inicioIso, mes1Confirmado, freteAvistaTotal) {
         var meses = clubeMeses(c), frete = clubeFrete(c);
         var parcelado = Number(c.parcela) > 0;
+        var freteTotal = !parcelado && !!freteAvistaTotal;
         var parcelas = [];
         for (var i = 0; i < meses; i++) {
             var valor = parcelado ? Number(c.parcela) : (i === 0 ? (Number(c.valorAvista) || Number(c.valorPlanoTotal) || 0) : 0);
+            var freteMes = freteTotal ? (i === 0 ? frete * meses : 0) : frete;
+            var prePago = freteTotal && i > 0;
             parcelas.push({
                 n: i + 1, vencimento: clubeSomarMeses(inicioIso, i),
-                valorParcela: valor, frete: frete, valorTotal: valor + frete,
-                status: (i === 0 && mes1Confirmado) ? 'confirmado' : 'aguardando',
+                valorParcela: valor, frete: freteMes, valorTotal: valor + freteMes,
+                fretePrePago: prePago,
+                status: ((i === 0 || prePago) && mes1Confirmado) ? 'confirmado' : 'aguardando',
                 confirmadoEm: (i === 0 && mes1Confirmado) ? inicioIso : null,
                 enviadoEm: null
             });
         }
-        c.cicloClube = { inicio: inicioIso, meses: meses, forma: parcelado ? 'parcelado' : 'avista', parcelas: parcelas };
+        c.cicloClube = { inicio: inicioIso, meses: meses, forma: parcelado ? 'parcelado' : 'avista',
+            freteAvistaTotal: freteTotal, fretePorRemessa: frete, parcelas: parcelas };
         return c.cicloClube;
     }
     function clubeGarantirCiclo(c) {
@@ -26198,18 +26216,46 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
     function clubeAtrasada(p) {
         return p && p.status === 'aguardando' && Date.parse(p.vencimento) < Date.now() - 86400000;
     }
+    function seloMesClube(p) {
+        if (p.status === 'enviado') return ['fa-check-circle', '#15803d', '#dcfce7', 'Pago e enviado'];
+        if (p.status === 'confirmado') return ['fa-box', '#1d4ed8', '#dbeafe', 'Pago · aguardando envio'];
+        if (clubeAtrasada(p)) return ['fa-exclamation-circle', '#b91c1c', '#fee2e2', 'Atrasado'];
+        return ['fa-clock', '#92400e', '#fef3c7', 'Aguardando pagamento'];
+    }
+    function linhasMesesCiclo(ciclo) {
+        var atual = ciclo.parcelas.find(function(p) { return p.status !== 'enviado'; });
+        return '<div style="margin-top:8px;display:flex;flex-direction:column;gap:6px">' + ciclo.parcelas.map(function(p) {
+            var selo = seloMesClube(p);
+            var ehAtual = atual && p.n === atual.n;
+            var comp = p.fretePrePago ? 'frete pré-pago à vista · sem cobrança'
+                : (p.valorParcela > 0 && ciclo.freteAvistaTotal && p.n === 1 ? brl(p.valorParcela) + ' + fretes dos ' + ciclo.meses + ' envios ' + brl(p.frete)
+                : p.valorParcela > 0 ? brl(p.valorParcela) + ' + frete ' + brl(p.frete) : 'só frete');
+            var detalhe = comp
+                + (p.confirmadoEm ? ' · pago ' + dataBRcurta(p.confirmadoEm) : '')
+                + (p.enviadoEm ? ' · enviado ' + dataBRcurta(p.enviadoEm) : '');
+            return '<div style="background:' + (ehAtual ? '#fff7e0' : '#fffaf0') + ';border:' + (ehAtual ? '2px solid #c49a2b' : '1px solid #f0e4c0') + ';border-radius:10px;padding:8px 10px;color:#2c1810">'
+                + '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">'
+                + '<strong style="font-size:14px">Mês ' + p.n + '</strong>'
+                + '<span style="background:' + selo[2] + ';color:' + selo[1] + ';border-radius:999px;padding:2px 8px;font-size:11px;font-weight:700;white-space:nowrap"><i class="fas ' + selo[0] + '"></i> ' + selo[3] + '</span>'
+                + (ehAtual ? '<span style="font-size:11px;font-weight:800;color:#8a6414">MÊS ATUAL</span>' : '')
+                + '<span style="margin-left:auto;text-align:right"><strong style="font-size:15px">' + brl(p.valorTotal) + '</strong>'
+                + '<span style="display:block;font-size:12px;color:#5f6f84">vence ' + esc(dataBRcurta(p.vencimento)) + '</span></span></div>'
+                + '<div style="font-size:12px;color:#5f6f84;margin-top:2px">' + esc(detalhe) + '</div></div>';
+        }).join('') + '</div>';
+    }
     function linhasCicloClube(c, ehAdmin) {
         var ciclo = clubeGarantirCiclo(c); if (!ciclo) return '';
         var atual = clubeParcelaAtual(c);
         var h = '<div style="margin-top:10px;border-top:1px solid #f0e4c0;padding-top:8px">';
+        h += '<div style="font-size:14px;font-weight:800;color:#2c1810"><i class="fas fa-calendar-alt" style="color:#8a6414"></i> Os ' + ciclo.meses + ' meses do plano</div>';
         if (!atual) {
-            h += '<div style="font-size:13px;font-weight:800;color:#15803d">Ciclo concluído — ' + ciclo.meses + ' de ' + ciclo.meses + ' meses enviados.</div>';
+            h += '<div style="font-size:13px;font-weight:800;color:#15803d;margin-top:6px">Ciclo concluído — ' + ciclo.meses + ' de ' + ciclo.meses + ' meses enviados.</div>';
         } else {
             var atraso = clubeAtrasada(atual);
-            h += '<div style="font-size:13px;font-weight:800;color:' + (atraso ? '#b91c1c' : '#2c1810') + '">'
+            h += '<div style="font-size:13px;font-weight:800;color:' + (atraso ? '#b91c1c' : '#2c1810') + ';margin-top:6px">'
                 + 'Mês ' + atual.n + ' de ' + ciclo.meses + ': ' + brl(atual.valorTotal)
-                + ' (' + (atual.valorParcela > 0 ? brl(atual.valorParcela) + ' + frete ' + brl(atual.frete) : 'frete ' + brl(atual.frete)) + ')'
-                + ' · vence ' + esc(dataHoraBR(atual.vencimento).slice(0, 10))
+                + ' (' + (atual.fretePrePago ? 'frete pré-pago à vista, sem cobrança' : atual.valorParcela > 0 ? brl(atual.valorParcela) + ' + frete ' + brl(atual.frete) : 'frete ' + brl(atual.frete)) + ')'
+                + ' · vence ' + esc(dataBRcurta(atual.vencimento))
                 + (atraso ? ' · ATRASADO' : '')
                 + (atual.status === 'confirmado' ? ' · pagamento confirmado, aguardando envio' : ' · aguardando pagamento')
                 + '</div>';
@@ -26218,14 +26264,7 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
             if (ehAdmin && atual.status === 'confirmado')
                 h += '<button data-r8-fn="_r8RegistrarEnvioClube" data-r8-arg="' + esc(c.id) + '" style="margin-top:8px;padding:9px 12px;background:#8a6414;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">Registrar envio</button>';
         }
-        h += '<div style="font-size:12px;color:#5f6f84;line-height:1.6;margin-top:8px">'
-            + ciclo.parcelas.map(function(p) {
-                var st = p.status === 'enviado' ? 'enviado ' + dataHoraBR(p.enviadoEm).slice(0, 10)
-                    : p.status === 'confirmado' ? 'confirmado ' + dataHoraBR(p.confirmadoEm).slice(0, 10)
-                    : (clubeAtrasada(p) ? 'atrasado' : 'aguardando');
-                return 'Mês ' + p.n + ': ' + brl(p.valorTotal) + ' · ' + esc(st);
-            }).join('<br>')
-            + '</div></div>';
+        h += linhasMesesCiclo(ciclo) + '</div>';
         return h;
     }
     window._r8ConfirmarMesClube = function(id) {
@@ -26270,32 +26309,312 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
         });
     };
     window._r8Clube = { criarCiclo: clubeCriarCiclo, garantirCiclo: clubeGarantirCiclo, parcelaAtual: clubeParcelaAtual, atrasada: clubeAtrasada, lancamento: clubeLancamentoFinanceiro };
-    // ── Assinantes em dois cards (pedido de Joacir, 28/12/2026) ──
-    // Página menos poluída: dois cards de entrada e, dentro de cada
-    // um, lista enxuta só com nome + CPF; o clique abre o card
-    // completo atual. Interpretação da divisão pelos planos reais:
-    // "Plano Mensal" = quem paga mês a mês (parcelado, semestral ou
-    // anual); "Plano Semestral/Anual" = quem pagou à vista. Para
-    // mudar a divisão, basta ajustar grupoAssinante() abaixo.
-    // Aguardando PIX e Expirados continuam visíveis como hoje.
-    var assinantesGrupo = null;      // null | 'mensal' | 'avista'
-    var assinanteAbertoId = null;    // id do card completo aberto
-    function grupoAssinante(c) {
-        if (c.cicloClube && c.cicloClube.forma) return c.cicloClube.forma === 'parcelado' ? 'mensal' : 'avista';
-        if (Number(c.parcela) > 0) return 'mensal';
-        return /parcel|mensal/i.test(c.formaPagamento || '') ? 'mensal' : 'avista';
+    // ── Assinantes: dois planos (correção de Joacir, 28/12/2026) ──
+    // Só há dois planos: Semestral (6 meses) e Anual (12 meses); em
+    // cada um, pagamento único à vista ou parcelado mensalmente.
+    // A tela abre SOMENTE com os dois cards menu grandes (com
+    // contagem e resumo por situação). Aguardando PIX, Expirados e
+    // inativos ficam DENTRO do plano de cada assinante, em seções
+    // próprias: nada some, a tela inicial não polui e confirmar
+    // pagamento continua no card completo do assinante.
+    var assinantesGrupo = null;         // null | 'semestral' | 'anual'
+    var assinanteAbertoId = null;       // id do card completo aberto
+    var assinanteAbertaSituacao = null; // aguardando|expirados|ativos|inativos|legados
+    function dataBRcurta(v) {
+        var s = String(v || '');
+        var m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+        return m ? (m[3] + '/' + m[2] + '/' + m[1]) : s;
     }
-    function badgeSituacaoMes(c) {
-        var atual = clubeParcelaAtual(c);
-        var txt, bg, cor;
-        if (!atual) { txt = 'Ciclo concluído'; bg = '#dcfce7'; cor = '#15803d'; }
-        else if (clubeAtrasada(atual)) { txt = 'Mês ' + atual.n + ' atrasado'; bg = '#fee2e2'; cor = '#b91c1c'; }
-        else if (atual.status === 'confirmado') { txt = 'Mês ' + atual.n + ' · envio liberado'; bg = '#dcfce7'; cor = '#15803d'; }
-        else { txt = 'Mês ' + atual.n + ' · aguardando pagamento'; bg = '#fef3c7'; cor = '#92400e'; }
+    // Classificação do plano, nesta ordem: planoCodigo, remessas
+    // (6/12), texto do plano, ciclo não migrado. Legado sem
+    // nada claro cai no fallback seguro Semestral (6) — mesmo padrão
+    // de clubeMeses() — e o card avisa para conferência.
+    function planoAssinanteInfo(c) {
+        c = c || {};
+        var cod = String(c.planoCodigo || '').trim().toLowerCase();
+        if (cod === 'semestral') return { plano: 'semestral', meses: 6, fonte: 'planoCodigo' };
+        if (cod === 'anual') return { plano: 'anual', meses: 12, fonte: 'planoCodigo' };
+        var rem = parseInt(c.remessas, 10);
+        if (rem === 6 || rem === 12)
+            return { plano: rem === 12 ? 'anual' : 'semestral', meses: rem, fonte: 'remessas' };
+        var texto = String(c.plano || '').toLowerCase();
+        if (/anual/.test(texto) || /\b12\s*(mes|mês|remessa)/.test(texto))
+            return { plano: 'anual', meses: 12, fonte: 'plano' };
+        if (/semestral/.test(texto) || /\b6\s*(mes|mês|remessa)/.test(texto))
+            return { plano: 'semestral', meses: 6, fonte: 'plano' };
+        // Ciclo migrado não é fonte: ele nasceu do padrão de
+        // clubeMeses() e não prova o plano do cadastro legado.
+        var ciclo = c.cicloClube || {};
+        var mesesCiclo = ciclo.migrado ? 0
+            : (parseInt(ciclo.meses, 10) || (Array.isArray(ciclo.parcelas) ? ciclo.parcelas.length : 0));
+        if (mesesCiclo === 6 || mesesCiclo === 12)
+            return { plano: mesesCiclo === 12 ? 'anual' : 'semestral', meses: mesesCiclo, fonte: 'ciclo' };
+        return { plano: 'semestral', meses: 6, fonte: 'padrao' };
+    }
+    function formaAssinante(c) {
+        c = c || {};
+        if (c.cicloClube && c.cicloClube.forma) return c.cicloClube.forma === 'parcelado' ? 'parcelado' : 'avista';
+        if (Number(c.parcela) > 0) return 'parcelado';
+        var f = String(c.formaPagamento || '').toLowerCase();
+        if (/parcel|mensal/.test(f)) return 'parcelado';
+        if (/vista/.test(f)) return 'avista';
+        if (Number(c.valorAvista) > 0) return 'avista';
+        return '';
+    }
+    function rotuloFormaAssinante(c) {
+        var f = formaAssinante(c);
+        return f === 'parcelado' ? 'Parcelado mensalmente'
+            : (f === 'avista' ? 'À vista (pagamento único)' : 'Forma de pagamento não informada');
+    }
+    function badgeAssinante(txt, bg, cor) {
         return '<span style="background:' + bg + ';color:' + cor + ';border-radius:999px;padding:2px 8px;font-size:11px;font-weight:700;white-space:nowrap">' + esc(txt) + '</span>';
     }
-    window._r8AssinantesGrupo = function(g) { assinantesGrupo = g || null; assinanteAbertoId = null; window._renderClientes(); };
-    window._r8AssinanteAbrir = function(id) { assinanteAbertoId = id || null; window._renderClientes(); };
+    function badgeFormaAssinante(c) {
+        var f = formaAssinante(c);
+        if (f === 'parcelado') return badgeAssinante('Parcelado mensal', '#ede9fe', '#6d28d9');
+        if (f === 'avista') return badgeAssinante('À vista', '#dcfce7', '#15803d');
+        return badgeAssinante('Forma não informada', '#f3f4f6', '#6b7280');
+    }
+    function situacaoMesInfo(c) {
+        var atual = clubeParcelaAtual(c);
+        if (!atual) return { txt: 'Ciclo concluído', bg: '#dcfce7', cor: '#15803d' };
+        if (clubeAtrasada(atual)) return { txt: 'Mês ' + atual.n + ' atrasado', bg: '#fee2e2', cor: '#b91c1c' };
+        if (atual.status === 'confirmado') return { txt: 'Mês ' + atual.n + ' · envio liberado', bg: '#dcfce7', cor: '#15803d' };
+        return { txt: 'Mês ' + atual.n + ' · aguardando pagamento', bg: '#fef3c7', cor: '#92400e' };
+    }
+    function badgeSituacaoMes(c) {
+        var s = situacaoMesInfo(c);
+        return badgeAssinante(s.txt, s.bg, s.cor);
+    }
+    window._r8AssinantesGrupo = function(g) {
+        assinantesGrupo = (g === 'semestral' || g === 'anual') ? g : null;
+        assinanteAbertoId = null; assinanteAbertaSituacao = null;
+        window._renderClientes();
+    };
+    window._r8AssinanteAbrir = function(id, situacao) {
+        assinanteAbertoId = id || null;
+        assinanteAbertaSituacao = situacao || null;
+        window._renderClientes();
+    };
+    window._r8AssinantePlano = planoAssinanteInfo;
+    function primeiraRemessaAssinante(c) {
+        var candidatos = [];
+        if (c.cicloClube && Array.isArray(c.cicloClube.parcelas))
+            c.cicloClube.parcelas.forEach(function(p) {
+                if (p.enviadoEm) candidatos.push({ data: p.enviadoEm, rotulo: 'mês ' + p.n + ' do plano' });
+            });
+        var vendas = (typeof dadosERP !== 'undefined' && Array.isArray(dadosERP.vendasAssinantes)) ? dadosERP.vendasAssinantes : [];
+        vendas.filter(function(v) { return v && v.clienteId === c.id && v.data; })
+            .forEach(function(v) {
+                candidatos.push({ data: String(v.data), rotulo: 'entrega registrada' + (v.lote ? ' · lote ' + v.lote : '') });
+            });
+        if (!candidatos.length) return null;
+        candidatos.sort(function(a, b) { return String(a.data).localeCompare(String(b.data)); });
+        return candidatos[0];
+    }
+    function historicoAssinante(c) {
+        var ev = [];
+        function add(data, texto) { if (texto) ev.push({ data: data || '', texto: texto }); }
+        if (c.criadoEm) add(c.criadoEm, 'Cadastro criado' + (c.origemPendenteId ? ' (pedido da landing)' : ''));
+        if (c.aprovadoEm && c.aprovadoEm !== c.pagamentoConfirmadoEm) add(c.aprovadoEm, 'Assinatura aprovada');
+        if (c.cicloClube && Array.isArray(c.cicloClube.parcelas))
+            c.cicloClube.parcelas.forEach(function(p) {
+                if (p.confirmadoEm) add(p.confirmadoEm, 'Mês ' + p.n + ': pagamento confirmado (' + brl(p.valorTotal) + ')');
+                if (p.enviadoEm) add(p.enviadoEm, 'Mês ' + p.n + ': remessa enviada');
+            });
+        var vendas = (typeof dadosERP !== 'undefined' && Array.isArray(dadosERP.vendasAssinantes)) ? dadosERP.vendasAssinantes : [];
+        vendas.filter(function(v) { return v && v.clienteId === c.id; }).forEach(function(v) {
+            add(v.data, 'Entrega registrada' + (v.lote ? ' · lote ' + v.lote : '')
+                + (v.estilo ? ' · ' + v.estilo : '')
+                + (v.quantidadeUn ? ' · ' + v.quantidadeUn + ' latas' : ''));
+        });
+        var aud = (typeof dadosERP !== 'undefined' && Array.isArray(dadosERP.auditoria)) ? dadosERP.auditoria : [];
+        if (c.id) aud.filter(function(a) {
+            return a && a.detalhe && a.detalhe.indexOf('(' + c.id + ')') >= 0;
+        }).forEach(function(a) {
+            // Só apresentação: traduz o registro interno da Auditoria para
+            // texto limpo, sem código de ação, sem id técnico e sem repetir
+            // tipo/nome. A Auditoria em si não muda.
+            var detalhe = String(a.detalhe || '');
+            var resto = detalhe.split('(' + c.id + ')').slice(1).join('(' + c.id + ')')
+                .replace(/^\s*·\s*/, '').trim();
+            var parcelas = (c.cicloClube && Array.isArray(c.cicloClube.parcelas)) ? c.cicloClube.parcelas : [];
+            var mes = resto.match(/mês\s+(\d+)(?:\/(\d+))?/i);
+            var parcela = mes ? parcelas.filter(function(p) { return Number(p.n) === Number(mes[1]); })[0] : null;
+            switch (a.acao) {
+                case 'expirar_pix':
+                case 'confirmar_pagamento':
+                    // Não exibidos no histórico a pedido do Joacir (28/12/2026);
+                    // a Auditoria interna continua registrando normalmente.
+                    break;
+                case 'confirmar_mes_clube':
+                    if (!(parcela && parcela.confirmadoEm)) {
+                        var valor = resto.match(/R\$\s*[\d.,]+/);
+                        add(a.ts, 'Mês ' + (mes ? mes[1] : '?') + ': pagamento confirmado'
+                            + (valor ? ' (' + valor[0] + ')' : ''));
+                    }
+                    break;
+                case 'registrar_envio_clube':
+                    if (!(parcela && parcela.enviadoEm))
+                        add(a.ts, 'Mês ' + (mes ? mes[1] : '?') + ': remessa enviada');
+                    break;
+                case 'excluir':
+                    add(a.ts, 'Cadastro excluído');
+                    break;
+                default: {
+                    var rotulo = String(a.acao || 'registro').replace(/_/g, ' ').trim();
+                    rotulo = rotulo.charAt(0).toUpperCase() + rotulo.slice(1);
+                    add(a.ts, rotulo + (resto ? ' — ' + resto.replace(/\s*·\s*/g, ', ') : ''));
+                }
+            }
+        });
+        ev.sort(function(a, b) {
+            if (!a.data && !b.data) return 0;
+            if (!a.data) return 1;
+            if (!b.data) return -1;
+            return String(a.data).localeCompare(String(b.data));
+        });
+        var vistos = {}, unicos = [];
+        ev.forEach(function(e) {
+            var chave = e.data + '|' + e.texto;
+            if (!vistos[chave]) { vistos[chave] = 1; unicos.push(e); }
+        });
+        var h = '<div style="margin-top:10px;border-top:1px solid #f0e4c0;padding-top:8px">'
+            + '<div style="font-size:14px;font-weight:800;color:#2c1810"><i class="fas fa-history" style="color:#8a6414"></i> Histórico completo</div>';
+        if (!unicos.length) h += '<div style="font-size:13px;color:#7a6a5a;margin-top:6px">Sem registros no histórico ainda.</div>';
+        else h += '<div style="font-size:13px;color:#2c1810;line-height:1.6;margin-top:6px">'
+            + unicos.map(function(e) {
+                return '<div><strong>' + esc(e.data ? dataHoraBR(e.data) : 'sem data') + '</strong> — ' + esc(e.texto) + '</div>';
+            }).join('') + '</div>';
+        return h + '</div>';
+    }
+    function condicoesAssinante(c, info) {
+        var forma = formaAssinante(c), meses = info.meses;
+        var frete = clubeFrete(c);
+        var linhas = [];
+        linhas.push(['Plano', (info.plano === 'anual' ? 'Anual' : 'Semestral') + ' — ' + meses + ' meses/remessas']);
+        linhas.push(['Pagamento', rotuloFormaAssinante(c) + (forma === 'parcelado' ? ' (' + meses + 'x)' : '')]);
+        if (forma === 'parcelado' && Number(c.parcela) > 0) {
+            linhas.push(['Parcela mensal', brl(c.parcela)]);
+            linhas.push(['Total do plano parcelado', brl(Number(c.parcela) * meses)]);
+        }
+        var avista = Number(c.valorAvista) || Number(c.valorPlanoTotal) || 0;
+        if (forma === 'avista' && avista > 0) linhas.push(['Valor do plano à vista', brl(avista)]);
+        if (frete > 0 && forma === 'avista' && c.cicloClube && c.cicloClube.freteAvistaTotal)
+            linhas.push(['Fretes dos ' + meses + ' envios', brl(frete * meses) + ' (' + meses + 'x ' + brl(frete) + ', incluídos na cobrança à vista)']);
+        else if (frete > 0) linhas.push(['Frete por remessa', brl(frete) + (c.frete_modalidade ? ' · ' + esc(c.frete_modalidade) : '')]);
+        else if (c.frete_modalidade) linhas.push(['Frete', esc(c.frete_modalidade)]);
+        var hoje = (c.valorHoje !== undefined && c.valorHoje !== null) ? c.valorHoje : c.total;
+        if (hoje !== undefined && hoje !== null && hoje !== '') linhas.push([forma === 'avista' ? 'Valor de hoje (plano + fretes)' : 'Valor do 1º mês (hoje)', brl(hoje)]);
+        if (c.cicloClube && Array.isArray(c.cicloClube.parcelas) && c.cicloClube.parcelas.length) {
+            var total = 0, pago = 0;
+            c.cicloClube.parcelas.forEach(function(p) {
+                total += Number(p.valorTotal) || 0;
+                if (p.status !== 'aguardando') pago += Number(p.valorTotal) || 0;
+            });
+            linhas.push(['Total do ciclo (plano + fretes)', brl(total)]);
+            linhas.push(['Já confirmado', brl(pago)]);
+            linhas.push(['A pagar', brl(Math.max(0, total - pago))]);
+        }
+        if (info.fonte === 'padrao')
+            linhas.push(['Atenção', 'plano não identificado no cadastro — classificado como Semestral (6 meses) por padrão; confira o cadastro']);
+        return '<div style="margin-top:10px;border-top:1px solid #f0e4c0;padding-top:8px">'
+            + '<div style="font-size:14px;font-weight:800;color:#2c1810">Condições do plano</div>'
+            + '<div style="font-size:13px;color:#2c1810;line-height:1.55;margin-top:6px">'
+            + linhas.map(function(l) { return '<div><strong>' + l[0] + ':</strong> ' + l[1] + '</div>'; }).join('')
+            + '</div></div>';
+    }
+    // Meses previstos quando ainda não há ciclo (aguardando PIX,
+    // expirado, inativo sem ciclo ou pedido legado): os 6/12 meses
+    // com valor previsto, pagamento e envio aguardando.
+    function mesesPrevistosAssinante(c, info) {
+        var forma = formaAssinante(c), frete = clubeFrete(c);
+        var parcela = Number(c.parcela) || 0;
+        var avista = Number(c.valorAvista) || Number(c.valorPlanoTotal) || 0;
+        var h = '<div style="margin-top:10px;border-top:1px solid #f0e4c0;padding-top:8px">'
+            + '<div style="font-size:14px;font-weight:800;color:#2c1810"><i class="fas fa-calendar-alt" style="color:#8a6414"></i> Os ' + info.meses + ' meses do plano</div>'
+            + '<div style="font-size:12px;color:#5f6f84;margin-top:2px">Vencimentos a partir da confirmação do pagamento.</div>';
+        for (var n = 1; n <= info.meses; n++) {
+            var valor = null, comp = '';
+            if (forma === 'parcelado' && parcela > 0) { valor = parcela + frete; comp = brl(parcela) + ' + frete ' + brl(frete); }
+            else if (forma === 'avista' && avista > 0) {
+                valor = n === 1 ? avista + frete * info.meses : 0;
+                comp = n === 1 ? brl(avista) + ' + fretes dos ' + info.meses + ' envios ' + brl(frete * info.meses)
+                    : 'frete pré-pago à vista · sem cobrança';
+            } else if (frete > 0) { valor = frete; comp = 'frete ' + brl(frete); }
+            h += '<div style="background:#fffaf0;border:1px solid #f0e4c0;border-radius:10px;padding:8px 10px;margin-top:6px;color:#2c1810">'
+                + '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">'
+                + '<strong style="font-size:14px">Mês ' + n + '</strong>'
+                + '<span style="background:#fef3c7;color:#92400e;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:700;white-space:nowrap"><i class="fas fa-clock"></i> Aguardando pagamento</span>'
+                + '<span style="margin-left:auto"><strong style="font-size:15px">' + (valor !== null ? brl(valor) : 'a confirmar') + '</strong></span></div>'
+                + (comp ? '<div style="font-size:12px;color:#5f6f84;margin-top:2px">' + esc(comp) + '</div>' : '')
+                + '</div>';
+        }
+        return h + '</div>';
+    }
+    function cardAssinante(c, situacao, ehAdmin) {
+        var info = planoAssinanteInfo(c);
+        var badgeSit = situacao === 'aguardando' ? badgeAssinante('Aguardando PIX', '#fef3c7', '#92400e')
+            : situacao === 'expirados' ? badgeAssinante('Expirado', '#f3f4f6', '#6b7280')
+            : situacao === 'inativos' ? badgeAssinante('Inativo', '#f3f4f6', '#6b7280')
+            : badgeSituacaoMes(c);
+        var expirouEm = c.expiradoEm || (prazoPixMs(c) !== null ? new Date(prazoPixMs(c)).toISOString() : '');
+        var situacaoTxt = situacao === 'aguardando'
+            ? 'Aguardando pagamento do PIX' + (textoPrazoRestantePix(c) ? ' — ' + textoPrazoRestantePix(c) : '')
+            : situacao === 'expirados'
+            ? 'Expirado' + (expirouEm ? ' em ' + dataHoraBR(expirouEm) : '') + ' (48h sem pagamento do PIX) — ainda pode confirmar o pagamento'
+            : situacao === 'inativos' ? 'Cadastro inativo'
+            : situacaoMesInfo(c).txt;
+        var primeira = primeiraRemessaAssinante(c);
+        var primeiraTxt = primeira
+            ? dataHoraBR(primeira.data) + ' (' + primeira.rotulo + ')'
+            : 'ainda não enviada' + (situacao === 'ativos'
+                ? (clubeParcelaAtual(c) && clubeParcelaAtual(c).status === 'confirmado'
+                    ? ' — mês 1 confirmado, aguardando envio' : ' — aguardando pagamento do mês 1')
+                : ' — aguardando confirmação do pagamento');
+        var temCiclo = !!(c.cicloClube && Array.isArray(c.cicloClube.parcelas) && c.cicloClube.parcelas.length);
+        var h = '<div style="background:linear-gradient(180deg,#fff,#fffdf6);border:2px solid #c49a2b;border-radius:16px;padding:14px;margin-bottom:8px;box-shadow:0 3px 12px rgba(44,24,16,.12)">'
+            + '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-weight:800;font-size:15px;letter-spacing:.4px;color:#2c1810;margin-bottom:10px;padding-bottom:9px;border-bottom:1px solid #f0e4c0">'
+            + '<i class="fas fa-calendar-alt" style="color:#8a6414"></i> ' + esc(info.plano === 'anual' ? 'PLANO ANUAL' : 'PLANO SEMESTRAL') + ' ' + badgeSit + ' ' + badgeFormaAssinante(c) + '</div>'
+            + linhasCliente(c)
+            + condicoesAssinante(c, info)
+            + '<div style="font-size:13px;color:#2c1810;line-height:1.55;margin-top:10px">'
+            + '<div><strong>Situação atual:</strong> ' + esc(situacaoTxt) + '</div>'
+            + '<div><i class="fas fa-truck" style="color:#8a6414"></i> <strong>Primeira remessa:</strong> ' + esc(primeiraTxt) + '</div>'
+            + '</div>'
+            + (situacao === 'ativos' ? linhasCicloClube(c, ehAdmin)
+                : temCiclo ? '<div style="margin-top:10px;border-top:1px solid #f0e4c0;padding-top:8px">'
+                    + '<div style="font-size:14px;font-weight:800;color:#2c1810"><i class="fas fa-calendar-alt" style="color:#8a6414"></i> Os ' + c.cicloClube.meses + ' meses do plano</div>'
+                    + linhasMesesCiclo(c.cicloClube) + '</div>'
+                : mesesPrevistosAssinante(c, info))
+            + historicoAssinante(c)
+            + '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">'
+            + ((situacao === 'aguardando' || situacao === 'expirados') && ehAdmin
+                ? '<button data-r8-fn="_r8ConfirmarPagamentoAssinante" data-r8-arg="' + esc(c.id) + '" style="flex:1;min-width:160px;padding:9px;background:#15803d;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">Confirmar pagamento</button>' : '')
+            + '<button data-r8-fn="_r8PdfAssinante" data-r8-arg="' + esc(c.id) + '" data-r8-arg2="' + situacao + '" style="padding:9px 14px;background:#4f46e5;color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer"><i class="fas fa-file-pdf"></i> PDF</button>'
+            + '<button data-r8-fn="_cliExcluir" data-r8-arg="' + esc(c.id) + '" style="padding:9px 12px;background:#fff;color:#b91c1c;border:1px solid #fecaca;border-radius:8px;font-size:12px;cursor:pointer">Excluir</button>'
+            + '</div></div>';
+        return h;
+    }
+    function cardLegadoAssinante(p) {
+        var info = planoAssinanteInfo(p);
+        return '<div style="background:#fff;border:2px solid #c49a2b;border-radius:12px;padding:12px;margin-bottom:8px">'
+            + '<div style="font-weight:800;font-size:15px;letter-spacing:.4px;color:#2c1810;margin-bottom:8px">'
+            + esc(info.plano === 'anual' ? 'PLANO ANUAL' : 'PLANO SEMESTRAL') + ' '
+            + badgeAssinante('Aguardando PIX', '#fef3c7', '#92400e') + ' ' + badgeFormaAssinante(p) + '</div>'
+            + linhasCliente(p)
+            + condicoesAssinante(p, info)
+            + '<div style="font-size:13px;color:#2c1810;line-height:1.55;margin-top:10px">'
+            + '<div><strong>Situação atual:</strong> Aguardando pagamento (pedido legado)</div>'
+            + '<div><i class="fas fa-truck" style="color:#8a6414"></i> <strong>Primeira remessa:</strong> ainda não enviada — aguardando confirmação do pagamento</div>'
+            + '</div>'
+            + mesesPrevistosAssinante(p, info)
+            + historicoAssinante(p)
+            + '<div style="display:flex;gap:8px;margin-top:12px">'
+            + '<button data-r8-fn="_r8AprovarAssinante" data-r8-arg="' + esc(p._id) + '" style="flex:1;padding:9px;background:#15803d;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">Pagamento confirmado: aprovar</button>'
+            + '<button data-r8-fn="_r8RejeitarAssinante" data-r8-arg="' + esc(p._id) + '" style="flex:1;padding:9px;background:#fff;color:#b91c1c;border:1px solid #fecaca;border-radius:8px;font-weight:700;cursor:pointer">Rejeitar</button>'
+            + '</div></div>';
+    }
     function pintarAssinantes(box) {
         expirarAguardandoPixVencidos(); // v19: vence 48h -> Expirados (sem apagar)
         var _semCiclo = todos().filter(function(c){ return assinanteAtivo(c) && !c.cicloClube; });
@@ -26312,122 +26631,182 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
         var legados = pendentes.filter(function(p) { return !idsAguardando[p._id]; });
         var ehAdmin = window._r8PapelUsuario === 'admin';
         var ativos = todos().filter(assinanteAtivo);
-        var mensal = ativos.filter(function(c) { return grupoAssinante(c) === 'mensal'; });
-        var avista = ativos.filter(function(c) { return grupoAssinante(c) !== 'mensal'; });
-        // Correção de Joacir (28/12/2026): a tela inicial de Assinantes
-        // mostra SOMENTE os cards menu com contagem — nenhum card
-        // grande aberto. Dentro de cada menu, lista enxuta nome+CPF;
-        // o clique abre o card completo.
-        var cardMenu = function(g, titulo, sub, n, cor) {
-            return '<button data-r8-fn="_r8AssinantesGrupo" data-r8-arg="' + g + '" style="flex:1;min-width:140px;background:#fff;border:2px solid #c49a2b;border-radius:12px;padding:16px 12px;cursor:pointer;text-align:center">'
-                + '<span style="display:block;font-size:26px;font-weight:800;color:' + cor + '">' + n + '</span>'
-                + '<span style="display:block;font-weight:800;font-size:14px;color:#2c1810;margin-top:4px">' + titulo + '</span>'
-                + '<span style="display:block;font-size:12px;color:#5f6f84;margin-top:2px">' + sub + '</span></button>';
+        var inativos = todos().filter(function(c) {
+            return c.tipo === 'ASSINANTE' && c.ativo === false && !aguardandoPix(c) && !expiradoPix(c);
+        });
+        var planos = {
+            semestral: { aguardando: [], expirados: [], ativos: [], inativos: [], legados: [] },
+            anual: { aguardando: [], expirados: [], ativos: [], inativos: [], legados: [] }
+        };
+        function porPlano(lista, situacao) {
+            lista.forEach(function(c) { planos[planoAssinanteInfo(c).plano][situacao].push(c); });
+        }
+        porPlano(aguardando, 'aguardando');
+        porPlano(expirados, 'expirados');
+        porPlano(ativos, 'ativos');
+        porPlano(inativos, 'inativos');
+        porPlano(legados, 'legados');
+        function totalPlano(g) {
+            return g.aguardando.length + g.expirados.length + g.ativos.length + g.inativos.length + g.legados.length;
+        }
+        var cardMenuGrande = function(plano, titulo, meses, cor) {
+            var g = planos[plano];
+            var resumo = g.ativos.length + ' ativo(s)';
+            return '<button data-r8-fn="_r8AssinantesGrupo" data-r8-arg="' + plano + '" style="flex:1;min-width:160px;background:linear-gradient(180deg,#fff,#fff7e0);border:2px solid #c49a2b;border-radius:16px;padding:24px 14px;cursor:pointer;text-align:center;box-shadow:0 3px 12px rgba(44,24,16,.14)">'
+                + '<span style="display:block;font-size:22px;color:' + cor + '"><i class="fas fa-calendar-alt"></i></span>'
+                + '<span style="display:block;font-size:34px;font-weight:800;color:' + cor + ';margin-top:4px">' + totalPlano(g) + '</span>'
+                + '<span style="display:block;font-weight:800;font-size:16px;color:#2c1810;margin-top:4px">' + titulo + '</span>'
+                + '<span style="display:block;font-size:13px;color:#5f6f84;margin-top:2px">' + meses + ' meses · à vista ou parcelado mensalmente</span>'
+                + '<span style="display:block;font-size:12px;color:#5f6f84;margin-top:6px">' + resumo + '</span></button>';
         };
         var btnVoltarLista = '<button data-r8-fn="_r8AssinanteAbrir" data-r8-arg="" style="margin-bottom:8px;padding:8px 12px;background:#2c1810;color:#f0c674;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer">← Voltar à lista</button>';
         var btnVoltarMenu = '<button data-r8-fn="_r8AssinantesGrupo" data-r8-arg="" style="margin-bottom:8px;padding:8px 12px;background:#2c1810;color:#f0c674;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer">← Voltar</button>';
-        var linhaEnxuta = function(id, nome, doc, badge) {
-            return '<button data-r8-fn="_r8AssinanteAbrir" data-r8-arg="' + esc(id) + '" style="display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:#fff;border:2px solid #c49a2b;border-radius:12px;padding:12px;margin-bottom:8px;cursor:pointer">'
-                + '<span style="flex:1;min-width:0"><span style="display:block;font-weight:800;font-size:14px;color:#2c1810;word-break:break-word">' + esc(valorOuTraco(nome)) + '</span>'
-                + '<span style="display:block;font-size:12px;color:#5f6f84;margin-top:2px">CPF: ' + esc(valorOuTraco(doc)) + '</span></span>'
-                + badge
-                + '<span style="color:#8a6414;font-weight:800">›</span></button>';
+        var linhaEnxuta = function(id, situacao, nome, doc, badges) {
+            return '<button data-r8-fn="_r8AssinanteAbrir" data-r8-arg="' + esc(id) + '" data-r8-arg2="' + situacao + '" style="display:block;position:relative;width:100%;text-align:left;background:linear-gradient(180deg,#fff,#fffaf0);border:2px solid #c49a2b;border-radius:14px;padding:13px 32px 13px 14px;margin-bottom:9px;cursor:pointer;box-shadow:0 2px 8px rgba(44,24,16,.10)">'
+                + '<span title="' + esc(valorOuTraco(nome)) + '" style="display:block;font-weight:800;font-size:15px;color:#2c1810;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(valorOuTraco(nome)) + '</span>'
+                + '<span style="display:block;font-size:12px;color:#5f6f84;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">CPF: ' + esc(valorOuTraco(doc)) + '</span>'
+                + '<span style="display:flex;flex-wrap:wrap;gap:4px;margin-top:8px">' + badges + '</span>'
+                + '<span style="position:absolute;right:12px;top:50%;transform:translateY(-50%);color:#8a6414;font-weight:800;font-size:18px">›</span></button>';
         };
-        var badgeSimples = function(txt, bg, cor) {
-            return '<span style="background:' + bg + ';color:' + cor + ';border-radius:999px;padding:2px 8px;font-size:11px;font-weight:700;white-space:nowrap">' + esc(txt) + '</span>';
+        var secao = function(titulo, cor, linhasHtml) {
+            if (!linhasHtml) return '';
+            return '<div style="font-weight:800;font-size:13px;color:' + cor + ';margin:14px 0 8px">' + titulo + '</div>' + linhasHtml;
         };
         var h = '';
-        // Card completo aberto (clique na lista enxuta).
-        var aberto = null, abertoLegado = null;
-        if (assinanteAbertoId) {
-            if (assinantesGrupo === 'aguardando') {
-                aberto = aguardando.find(function(c) { return c.id === assinanteAbertoId; });
-                if (!aberto) abertoLegado = legados.find(function(p) { return p._id === assinanteAbertoId; });
-            } else if (assinantesGrupo === 'expirados') {
-                aberto = expirados.find(function(c) { return c.id === assinanteAbertoId; });
-            } else if (assinantesGrupo === 'mensal' || assinantesGrupo === 'avista') {
-                aberto = ativos.find(function(c) { return c.id === assinanteAbertoId; });
-            }
+        // Card completo aberto (clique na lista do plano). A situação
+        // vai junto do id: um re-cadastro aguardando pode coexistir
+        // com o registro ativo de mesmo id, até no mesmo plano.
+        var aberto = null, abertoLegado = null, situacaoAberta = null;
+        if (assinanteAbertoId && assinantesGrupo) {
+            var grupoAberto = planos[assinantesGrupo];
+            var ordem = assinanteAbertaSituacao ? [assinanteAbertaSituacao]
+                : ['aguardando', 'expirados', 'ativos', 'inativos', 'legados'];
+            ordem.forEach(function(s) {
+                if (aberto || abertoLegado) return;
+                var achado = (grupoAberto[s] || []).find(function(x) {
+                    return (s === 'legados' ? x._id : x.id) === assinanteAbertoId;
+                });
+                if (achado) {
+                    situacaoAberta = s;
+                    if (s === 'legados') abertoLegado = achado; else aberto = achado;
+                }
+            });
         }
         if (abertoLegado) {
-            var p = abertoLegado;
-            h += btnVoltarLista
-                + '<div style="background:#fff;border:2px solid #c49a2b;border-radius:12px;padding:12px;margin-bottom:8px">'
-                + '<div style="font-weight:800;font-size:15px;color:#2c1810">' + esc(p.nome) + '</div>'
-                + '<div style="font-size:12px;color:#7a6a5a;margin-top:2px">' + esc(p.plano) + ' · ' + esc(p.remessas) + ' remessa(s)</div>'
-                + '<div style="font-size:12px;color:#2c1810;margin-top:8px;line-height:1.5">CPF: ' + esc(p.cpf) + '<br>Celular: ' + esc(p.celular) + '<br>' + esc(endereco(p)) + '</div>'
-                + '<div style="font-size:12px;color:#2c1810;margin-top:6px">Frete: ' + esc(p.frete_modalidade) + ' · Total: ' + brl(p.total) + '</div>'
-                + '<div style="display:flex;gap:8px;margin-top:10px">'
-                +   '<button data-r8-fn="_r8AprovarAssinante" data-r8-arg="' + esc(p._id) + '" style="flex:1;padding:9px;background:#15803d;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">Pagamento confirmado: aprovar</button>'
-                +   '<button data-r8-fn="_r8RejeitarAssinante" data-r8-arg="' + esc(p._id) + '" style="flex:1;padding:9px;background:#fff;color:#b91c1c;border:1px solid #fecaca;border-radius:8px;font-weight:700;cursor:pointer">Rejeitar</button>'
-                + '</div></div>';
-        } else if (aberto && (assinantesGrupo === 'aguardando' || assinantesGrupo === 'expirados')) {
-            var c = aberto;
-            var expirouEm = c.expiradoEm || (prazoPixMs(c) !== null ? new Date(prazoPixMs(c)).toISOString() : '');
-            h += btnVoltarLista
-                + '<div style="background:#fff;border:2px solid #c49a2b;border-radius:12px;padding:12px;margin-bottom:8px">'
-                + '<div style="font-weight:800;font-size:15px;letter-spacing:.4px;color:#2c1810;margin-bottom:8px">' + esc(tituloPlano(c)) + ' '
-                + (assinantesGrupo === 'aguardando'
-                    ? '<span style="background:#fef3c7;color:#92400e;border-radius:999px;padding:2px 8px;font-size:11px;letter-spacing:0">Aguardando PIX</span>'
-                    : '<span style="background:#f3f4f6;color:#6b7280;border-radius:999px;padding:2px 8px;font-size:11px;letter-spacing:0">Expirado</span>')
-                + '</div>'
-                + linhasCliente(c)
-                + linhasAssinatura(c)
-                + (assinantesGrupo === 'aguardando' && textoPrazoRestantePix(c) ? '<div style="font-size:13px;font-weight:700;color:#92400e;margin-top:6px">' + esc(textoPrazoRestantePix(c)) + '</div>' : '')
-                + (assinantesGrupo === 'expirados' && expirouEm ? '<div style="font-size:13px;font-weight:700;color:#6b7280;margin-top:6px">Expirou em ' + esc(dataHoraBR(expirouEm)) + ' (48h sem pagamento do PIX)</div>' : '')
-                + '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">'
-                +   (ehAdmin ? '<button data-r8-fn="_r8ConfirmarPagamentoAssinante" data-r8-arg="' + esc(c.id) + '" style="flex:1;min-width:160px;padding:9px;background:#15803d;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">Confirmar pagamento</button>' : '')
-                +   '<button data-r8-fn="_cliExcluir" data-r8-arg="' + esc(c.id) + '" style="padding:9px 12px;background:#fff;color:#b91c1c;border:1px solid #fecaca;border-radius:8px;font-size:12px;cursor:pointer">Excluir</button>'
-                + '</div></div>';
+            h += btnVoltarLista + cardLegadoAssinante(abertoLegado);
         } else if (aberto) {
-            h += btnVoltarLista
-                + '<div style="background:#fff;border:2px solid #c49a2b;border-radius:12px;padding:12px;margin-bottom:8px">'
-                + '<div style="font-weight:800;font-size:15px;letter-spacing:.4px;color:#2c1810;margin-bottom:8px">' + esc(tituloPlano(aberto)) + '</div>'
-                + linhasCliente(aberto)
-                + linhasAssinatura(aberto)
-                + linhasCicloClube(aberto, ehAdmin)
-                + '<button data-r8-fn="_cliExcluir" data-r8-arg="' + esc(aberto.id) + '" style="margin-top:10px;padding:6px 10px;background:#fff;color:#b91c1c;border:1px solid #fecaca;border-radius:8px;font-size:12px;cursor:pointer">Excluir</button>'
-                + '</div>';
-        } else if (assinantesGrupo === 'aguardando' || assinantesGrupo === 'expirados' || assinantesGrupo === 'mensal' || assinantesGrupo === 'avista') {
-            var titulos = {
-                aguardando: 'Aguardando pagamento (Pix)',
-                expirados: 'Expirados',
-                mensal: 'Plano Mensal — paga mês a mês',
-                avista: 'Plano Semestral/Anual — à vista'
-            };
+            h += btnVoltarLista + cardAssinante(aberto, situacaoAberta, ehAdmin);
+        } else if (assinantesGrupo) {
+            var g = planos[assinantesGrupo];
+            var ehAnual = assinantesGrupo === 'anual';
             h += btnVoltarMenu
-                + '<div style="font-weight:800;font-size:14px;color:#2c1810;margin-bottom:8px">' + titulos[assinantesGrupo] + '</div>';
-            if (assinantesGrupo === 'aguardando') {
-                if (!aguardando.length && !legados.length) h += '<p style="color:#7a6a5a;font-size:13px">Nenhum pedido aguardando pagamento.</p>';
-                h += aguardando.map(function(c) {
-                    return linhaEnxuta(c.id, c.nome, c.documento || c.cpf, badgeSimples('Aguardando PIX', '#fef3c7', '#92400e'));
-                }).join('');
-                h += legados.map(function(p) {
-                    return linhaEnxuta(p._id, p.nome, p.cpf, badgeSimples('Aguardando PIX', '#fef3c7', '#92400e'));
-                }).join('');
-            } else if (assinantesGrupo === 'expirados') {
-                if (!expirados.length) h += '<p style="color:#7a6a5a;font-size:13px">Nenhum cadastro expirado.</p>';
-                h += expirados.map(function(c) {
-                    return linhaEnxuta(c.id, c.nome, c.documento || c.cpf, badgeSimples('Expirado', '#f3f4f6', '#6b7280'));
-                }).join('');
-            } else {
-                var listaGrupo = assinantesGrupo === 'mensal' ? mensal : avista;
-                if (!listaGrupo.length) h += '<p style="color:#7a6a5a;font-size:13px">Nenhum assinante neste plano.</p>';
-                h += listaGrupo.map(function(c) {
-                    return linhaEnxuta(c.id, c.nome, c.documento || c.cpf, badgeSituacaoMes(c));
-                }).join('');
-            }
+                + '<div style="font-weight:800;font-size:16px;color:#2c1810;margin-bottom:2px">'
+                + (ehAnual ? 'Plano Anual — 12 meses' : 'Plano Semestral — 6 meses') + '</div>'
+                + '';
+            if (!totalPlano(g)) h += '<p style="color:#7a6a5a;font-size:13px">Nenhum assinante neste plano.</p>';
+            h += secao('Aguardando PIX (' + (g.aguardando.length + g.legados.length) + ')', '#d97706',
+                g.aguardando.map(function(c) {
+                    return linhaEnxuta(c.id, 'aguardando', c.nome, c.documento || c.cpf,
+                        badgeAssinante('Aguardando PIX', '#fef3c7', '#92400e') + badgeFormaAssinante(c));
+                }).join('')
+                + g.legados.map(function(p) {
+                    return linhaEnxuta(p._id, 'legados', p.nome, p.cpf,
+                        badgeAssinante('Aguardando PIX', '#fef3c7', '#92400e') + badgeFormaAssinante(p));
+                }).join(''));
+            h += secao('Expirados (' + g.expirados.length + ')', '#6b7280',
+                g.expirados.map(function(c) {
+                    return linhaEnxuta(c.id, 'expirados', c.nome, c.documento || c.cpf,
+                        badgeAssinante('Expirado', '#f3f4f6', '#6b7280') + badgeFormaAssinante(c));
+                }).join(''));
+            h += secao('Assinantes ativos (' + g.ativos.length + ')', '#15803d',
+                g.ativos.map(function(c) {
+                    return linhaEnxuta(c.id, 'ativos', c.nome, c.documento || c.cpf,
+                        badgeSituacaoMes(c) + badgeFormaAssinante(c));
+                }).join(''));
+            h += secao('Inativos (' + g.inativos.length + ')', '#6b7280',
+                g.inativos.map(function(c) {
+                    return linhaEnxuta(c.id, 'inativos', c.nome, c.documento || c.cpf,
+                        badgeAssinante('Inativo', '#f3f4f6', '#6b7280') + badgeFormaAssinante(c));
+                }).join(''));
         } else {
-            // Tela inicial: SOMENTE os cards menu, com contagem.
-            h += '<div style="display:flex;gap:8px;flex-wrap:wrap">'
-                + cardMenu('aguardando', 'Aguardando pagamento (Pix)', 'confirmar para ativar', aguardando.length + legados.length, '#d97706')
-                + cardMenu('mensal', 'Plano Mensal', 'paga mês a mês (parcelado)', mensal.length, '#7c3aed')
-                + cardMenu('avista', 'Plano Semestral/Anual', 'pagou à vista', avista.length, '#15803d')
-                + cardMenu('expirados', 'Expirados', '48h sem pagamento do PIX', expirados.length, '#6b7280')
+            // Tela inicial: SOMENTE os dois cards menu grandes.
+            h += '<div style="display:flex;gap:10px;flex-wrap:wrap">'
+                + cardMenuGrande('semestral', 'Plano Semestral', 6, '#8a6414')
+                + cardMenuGrande('anual', 'Plano Anual', 12, '#7c3aed')
                 + '</div>';
         }
         box.innerHTML = h;
     }
+
+
+    // ── PDF do assinante + Relatório Assinantes (Joacir, 28/12/2026) ──
+    function linhasPdfAssinante(c) {
+        var info = planoAssinanteInfo(c);
+        var plano = (info.plano === 'anual' ? 'Anual' : 'Semestral') + ' — ' + rotuloFormaAssinante(c);
+        var parcelas = (c.cicloClube && Array.isArray(c.cicloClube.parcelas) && c.cicloClube.parcelas.length)
+            ? c.cicloClube.parcelas : null;
+        if (!parcelas) {
+            var forma = formaAssinante(c), frete = clubeFrete(c);
+            var parcela = Number(c.parcela) || 0;
+            var avista = Number(c.valorAvista) || Number(c.valorPlanoTotal) || 0;
+            parcelas = [];
+            for (var n = 1; n <= info.meses; n++) {
+                var valor = forma === 'parcelado' ? parcela + frete
+                    : (n === 1 ? avista + frete * info.meses : 0);
+                parcelas.push({ n: n, valorTotal: valor, fretePrePago: forma === 'avista' && n > 1,
+                    confirmadoEm: null, enviadoEm: null, status: 'aguardando' });
+            }
+        }
+        return parcelas.map(function(p) {
+            return [c.nome || '—', c.documento || c.cpf || '—', plano,
+                'Mês ' + p.n + ' de ' + info.meses,
+                p.confirmadoEm ? dataBRcurta(p.confirmadoEm)
+                    : (p.fretePrePago ? 'Pré-pago à vista' : 'Aguardando'),
+                p.enviadoEm ? dataBRcurta(p.enviadoEm) : '—',
+                brl(p.valorTotal)];
+        });
+    }
+    window._r8PdfAssinante = function(id, situacao) {
+        var arr = todos();
+        var c = arr.find(function(x) { return x.id === id && (
+            situacao === 'aguardando' ? aguardandoPix(x)
+            : situacao === 'expirados' ? expiradoPix(x)
+            : situacao === 'ativos' ? assinanteAtivo(x) : true); })
+            || arr.find(function(x) { return x.id === id; });
+        if (!c) { R8.toast.aviso('Assinante não encontrado.'); return; }
+        var jsPDFlib = window.jspdf;
+        if (!jsPDFlib) { R8.toast.erro('Biblioteca de PDF indisponível.'); return; }
+        var doc = new jsPDFlib.jsPDF();
+        r8pdfCabecalho(doc, 'Assinante — ' + (c.nome || ''), 'Clube do Assinante Rota 8');
+        r8pdfAutoTable(doc, {
+            head: [['Cliente', 'CPF', 'Plano', 'Mês', 'Data Pgto', 'Data Remessa', 'Valor']],
+            body: linhasPdfAssinante(c), startY: 48, styles: { fontSize: 8, cellPadding: 2.5 }
+        });
+        r8pdfRodape(doc);
+        doc.save('assinante_' + String(c.nome || 'cliente').replace(/[^A-Za-z0-9]+/g, '_') + '.pdf');
+    };
+    window.gerarPDFRelatorioAssinantes = function() {
+        var jsPDFlib = window.jspdf;
+        if (!jsPDFlib) { R8.toast.erro('Biblioteca de PDF indisponível.'); return; }
+        var doc = new jsPDFlib.jsPDF();
+        r8pdfCabecalho(doc, 'Assinantes', 'Clube do Assinante — cliente, cidade, plano e WhatsApp');
+        var lista = todos().filter(function(c) { return c.tipo === 'ASSINANTE'; })
+            .sort(function(a, b) { return String(a.nome || '').localeCompare(String(b.nome || '')); });
+        var body = lista.map(function(c) {
+            var info = planoAssinanteInfo(c);
+            return [c.nome || '—', c.cidade || '—',
+                (info.plano === 'anual' ? 'Anual' : 'Semestral') + ' · ' + rotuloFormaAssinante(c),
+                c.celular || '—'];
+        });
+        if (!body.length) body.push(['Nenhum assinante cadastrado', '', '', '']);
+        r8pdfAutoTable(doc, {
+            head: [['Cliente', 'Cidade', 'Plano', 'WhatsApp']],
+            body: body, startY: 48, styles: { fontSize: 9, cellPadding: 3 }
+        });
+        r8pdfRodape(doc);
+        doc.save('assinantes_' + obterData() + '.pdf');
+    };
+    window._r8AssinantePdf = { linhas: linhasPdfAssinante };
 
     // ── PDV e TAP: cadastro manual ──
     function pintarCadastro(box) {
@@ -26558,7 +26937,8 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
             onConfirm: function() {
                 c.statusPagamento = 'confirmado';
                 c.pagamentoConfirmadoEm = new Date().toISOString();
-                clubeCriarCiclo(c, c.pagamentoConfirmadoEm, true);
+                clubeCriarCiclo(c, c.pagamentoConfirmadoEm, true,
+                    Number(c.parcela) <= 0 && Number(hoje) >= (Number(c.valorAvista) || Number(c.valorPlanoTotal) || 0) + clubeFrete(c) * clubeMeses(c) - 0.01);
                 delete c.expiradoEm;
                 c.ativo = true;
                 // Mesmo id = mesmo assinante: o cadastro confirmado
@@ -26695,7 +27075,7 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
         if (!loteChave) { R8.toast.aviso('Selecione o lote.'); return; }
         if (!destino) { R8.toast.aviso('Selecione o assinante.'); return; }
         var _cliEntrega = clienteId ? todos().find(function(x) { return x.id === clienteId; }) : null;
-        if (_cliEntrega && expiradoPix(_cliEntrega)) { R8.toast.aviso('Assinante com reserva expirada (48h sem PIX) — confirme o pagamento em Clientes > Assinantes > Expirados antes da entrega.'); return; }
+        if (_cliEntrega && expiradoPix(_cliEntrega)) { R8.toast.aviso('Assinante com reserva expirada (48h sem PIX) — confirme o pagamento em Clientes > Assinantes, no plano dele (seção Expirados), antes da entrega.'); return; }
         if (_cliEntrega && aguardandoPix(_cliEntrega)) { R8.toast.aviso('Assinante aguardando pagamento (Pix) — confirme o pagamento em Clientes > Assinantes antes da entrega.'); return; }
         var _parcelaEntrega = _cliEntrega ? clubeParcelaAtual(_cliEntrega) : null;
         if (_cliEntrega && (!_parcelaEntrega || _parcelaEntrega.status !== 'confirmado')) { R8.toast.aviso('Envio só após o pagamento do mês confirmado — confirme em Clientes > Assinantes.'); return; }
@@ -26828,7 +27208,7 @@ window._r8ProtegerExportacao = function(nome, rotulo) {
     ['gerarPDFERP', 'o PDF'], ['gerarPDFCadastro', 'o PDF de cadastro'],
     ['gerarPDFFichaAtual', 'o PDF da ficha'], ['gerarPDFFichaSalva', 'o PDF da ficha'],
     ['gerarPDFRecall', 'o PDF de recall'], ['gerarPDFAnalise', 'o PDF de análise'],
-    ['gerarPDFDRE', 'o PDF do DRE'], ['gerarPDFClientes', 'o PDF de clientes'],
+    ['gerarPDFDRE', 'o PDF do DRE'], ['gerarPDFClientes', 'o PDF de clientes'], ['gerarPDFRelatorioAssinantes', 'o PDF de assinantes'],
     ['gerarPDFPastRegistro', 'o PDF de pasteurização'], ['gerarPDFPasteurizacao', 'o PDF de pasteurização'],
     ['gerarPDFOrcamento', 'o PDF do orçamento']
 ].forEach(function(par) { window._r8ProtegerExportacao(par[0], par[1]); });

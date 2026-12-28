@@ -303,10 +303,10 @@
                     <div class="plano-nome">Plano Semestral</div>
                     <div class="plano-subtitulo">6 meses · 1 envio por mês</div>
                     <div class="plano-precos">
-                        <div class="plano-opcao"><span class="plano-rotulo">À vista</span><span class="plano-valor" data-preco="semestral">R$ 600,00</span><span class="plano-obs">Pagamento único do plano · hoje + frete do 1º envio</span></div>
+                        <div class="plano-opcao"><span class="plano-rotulo">À vista</span><span class="plano-valor" data-preco="semestral">R$ 600,00</span><span class="plano-obs">Pagamento único · hoje já inclui os fretes de todos os envios</span></div>
                         <div class="plano-opcao"><span class="plano-rotulo">Mensal parcelado</span><span class="plano-valor" data-parcela="semestral">6x de R$ 108,00</span><span class="plano-obs" data-parcela-total="semestral">Total R$ 648,00 · acréscimo de 8% sobre o à vista · hoje só a 1ª parcela + frete do 1º envio</span></div>
                     </div>
-                    <p class="plano-frete">Frete calculado a cada envio e cobrado no mês do envio. Na assinatura, você paga só o frete do 1º envio; os fretes dos envios seguintes são calculados a cada envio (o valor pode variar). <span data-frete-fixo></span></p>
+                    <p class="plano-frete">À vista, a cobrança inicial já contempla os fretes de todos os envios do plano. No parcelado mensal, o frete é calculado a cada envio e cobrado no mês do envio. <span data-frete-fixo></span></p>
                     <ul class="plano-beneficios">
                         <li><i class="fas fa-check"></i><span>Compromisso médio com benefício financeiro</span></li>
                         <li><i class="fas fa-check"></i><span>10% desconto no brewpub</span></li>
@@ -319,10 +319,10 @@
                     <div class="plano-nome">Plano Anual</div>
                     <div class="plano-subtitulo">12 meses · 1 envio por mês</div>
                     <div class="plano-precos">
-                        <div class="plano-opcao"><span class="plano-rotulo">À vista</span><span class="plano-valor" data-preco="anual">R$ 1.100,00</span><span class="plano-obs">Pagamento único do plano · hoje + frete do 1º envio</span></div>
+                        <div class="plano-opcao"><span class="plano-rotulo">À vista</span><span class="plano-valor" data-preco="anual">R$ 1.100,00</span><span class="plano-obs">Pagamento único · hoje já inclui os fretes de todos os envios</span></div>
                         <div class="plano-opcao"><span class="plano-rotulo">Mensal parcelado</span><span class="plano-valor" data-parcela="anual">12x de R$ 99,00</span><span class="plano-obs" data-parcela-total="anual">Total R$ 1.188,00 · acréscimo de 8% sobre o à vista · hoje só a 1ª parcela + frete do 1º envio</span></div>
                     </div>
-                    <p class="plano-frete">Frete calculado a cada envio e cobrado no mês do envio. Na assinatura, você paga só o frete do 1º envio; os fretes dos envios seguintes são calculados a cada envio (o valor pode variar). <span data-frete-fixo></span></p>
+                    <p class="plano-frete">À vista, a cobrança inicial já contempla os fretes de todos os envios do plano. No parcelado mensal, o frete é calculado a cada envio e cobrado no mês do envio. <span data-frete-fixo></span></p>
                     <ul class="plano-beneficios">
                         <li><i class="fas fa-check"></i><span>Máximo valor e experiência premium</span></li>
                         <li><i class="fas fa-check"></i><span>15% desconto no brewpub</span></li>
@@ -513,8 +513,8 @@ window.abrirModal = function(tipo, estiloId) {
         cont.innerHTML = '<h2 class="detalhe-titulo">A Confraria</h2><p class="texto-justificado">A Rota 8 Confraria é uma comunidade exclusiva que aprofunda o vínculo entre cliente e cervejaria, oferecendo experiências diferenciadas e acesso a cervejas especiais e exclusivas. Clube que transforma clientes em membros.</p>';
     } else if(tipo==='planos') {
         cont.innerHTML = '<h2 class="detalhe-titulo">Planos</h2><div class="planos-modal-grid">'
-            + '<div class="planos-modal-card"><h3>Plano Semestral</h3><p>À vista: <strong>'+window._r8Moeda(window.R8_PRECOS.semestral.avista)+'</strong></p><p class="texto-justificado">Parcelado mensal: '+window._r8RotuloPreco(window.R8_PRECOS.semestral,'parcelado')+' (acréscimo de 8%; hoje só a 1ª parcela + frete do 1º envio; nos meses seguintes, parcela + frete daquele envio)</p><p class="texto-justificado">Frete calculado a cada envio e cobrado no mês do envio; na assinatura, só o frete do 1º envio (os seguintes podem variar). '+window._r8TextoFreteFixoCidades()+'</p><p class="texto-justificado">10% de desconto no brewpub</p><p class="texto-justificado">1 cerveja exclusiva</p><button class="btn-assinar-plano-modal" id="btnAssinarPlano2">ASSINE</button></div>'
-            + '<div class="planos-modal-card"><h3>Plano Anual</h3><p>À vista: <strong>'+window._r8Moeda(window.R8_PRECOS.anual.avista)+'</strong></p><p class="texto-justificado">Parcelado mensal: '+window._r8RotuloPreco(window.R8_PRECOS.anual,'parcelado')+' (acréscimo de 8%; hoje só a 1ª parcela + frete do 1º envio; nos meses seguintes, parcela + frete daquele envio)</p><p class="texto-justificado">Frete calculado a cada envio e cobrado no mês do envio; na assinatura, só o frete do 1º envio (os seguintes podem variar). '+window._r8TextoFreteFixoCidades()+'</p><p class="texto-justificado">15% de desconto no brewpub</p><p class="texto-justificado">2 cervejas exclusivas bônus</p><button class="btn-assinar-plano-modal" id="btnAssinarPlano3">ASSINE</button></div>'
+            + '<div class="planos-modal-card"><h3>Plano Semestral</h3><p>À vista: <strong>'+window._r8Moeda(window.R8_PRECOS.semestral.avista)+'</strong></p><p class="texto-justificado">Parcelado mensal: '+window._r8RotuloPreco(window.R8_PRECOS.semestral,'parcelado')+' (acréscimo de 8%; hoje só a 1ª parcela + frete do 1º envio; nos meses seguintes, parcela + frete daquele envio)</p><p class="texto-justificado">À vista, a cobrança inicial já contempla os fretes de todos os envios. No parcelado, frete calculado a cada envio e cobrado no mês do envio. '+window._r8TextoFreteFixoCidades()+'</p><p class="texto-justificado">10% de desconto no brewpub</p><p class="texto-justificado">1 cerveja exclusiva</p><button class="btn-assinar-plano-modal" id="btnAssinarPlano2">ASSINE</button></div>'
+            + '<div class="planos-modal-card"><h3>Plano Anual</h3><p>À vista: <strong>'+window._r8Moeda(window.R8_PRECOS.anual.avista)+'</strong></p><p class="texto-justificado">Parcelado mensal: '+window._r8RotuloPreco(window.R8_PRECOS.anual,'parcelado')+' (acréscimo de 8%; hoje só a 1ª parcela + frete do 1º envio; nos meses seguintes, parcela + frete daquele envio)</p><p class="texto-justificado">À vista, a cobrança inicial já contempla os fretes de todos os envios. No parcelado, frete calculado a cada envio e cobrado no mês do envio. '+window._r8TextoFreteFixoCidades()+'</p><p class="texto-justificado">15% de desconto no brewpub</p><p class="texto-justificado">2 cervejas exclusivas bônus</p><button class="btn-assinar-plano-modal" id="btnAssinarPlano3">ASSINE</button></div>'
             + '</div>';
         setTimeout(function(){
             ['btnAssinarPlano','btnAssinarPlano2','btnAssinarPlano3'].forEach(function(id){
@@ -753,8 +753,9 @@ window._r8FreteConfig = {
 // parcelado mensal com acréscimo de 8% sobre o à vista. Parcelado é calculado.
 // Confirmado por Joacir em 2026-12-23: parcelado paga mês a mês; na assinatura
 // o PIX cobra só a 1ª parcela + frete do 1º envio. Frete é calculado a cada
-// envio e cobrado no mês do envio (não é fixo): à vista paga o plano inteiro
-// + frete do 1º envio hoje, e os fretes seguintes mês a mês; no parcelado,
+// envio e cobrado no mês do envio (não é fixo). À vista (regra de Joacir,
+// 28/12/2026): cobrança inicial contempla plano + frete de TODOS os meses
+// (frete x 6 ou x 12), sem cobrança nos meses seguintes; no parcelado,
 // os meses seguintes são parcela + frete daquele envio.
 window.R8_PRECOS = {
     semestral: { nome: 'Plano Semestral', avista: 600.00,  meses: 6,  acrescimoParcelado: 0.08 },
@@ -782,18 +783,17 @@ window._r8CalculoPagamento = function(plano, forma, frete){
     var preco = window._r8PrecoPlano(plano, forma);
     var freteValor = frete == null ? null : Math.round(Number(frete) * 100) / 100;
     preco.frete = freteValor;
-    preco.valorHoje = freteValor == null ? null : Math.round((preco.valorHojePlano + freteValor) * 100) / 100;
+    preco.freteTotalAvista = preco.forma === 'avista' && freteValor != null ? Math.round(freteValor * preco.meses * 100) / 100 : null;
+    preco.valorHoje = freteValor == null ? null : Math.round((preco.valorHojePlano + (preco.forma === 'avista' ? freteValor * preco.meses : freteValor)) * 100) / 100;
     return preco;
 };
 window._r8TextoPagamentoHoje = function(plano, forma, frete, freteFixo){
     var c = window._r8CalculoPagamento(plano, forma, frete);
     if(c.forma !== 'parcelado'){
-        var futurosAvista = freteFixo
-            ? 'Nos envios seguintes, o frete é fixo de ' + window._r8Moeda(freteFixo.valor) + ' por envio para ' + freteFixo.cidade + '/' + freteFixo.uf + ', cobrado no mês do envio (não está incluído no valor de hoje).'
-            : 'Os fretes dos envios seguintes serão calculados a cada envio e cobrados no mês do envio (o valor pode variar; não está incluído no valor de hoje).';
+        var futurosAvista = 'Os fretes dos ' + c.meses + ' envios já estão incluídos no valor de hoje — sem cobrança de frete nos meses seguintes.';
         return c.valorHoje == null
-            ? 'Hoje você paga ' + window._r8Moeda(c.valorHojePlano) + ' do plano à vista + frete do 1º envio a confirmar. ' + futurosAvista
-            : 'Hoje você paga ' + window._r8Moeda(c.valorHoje) + ' (' + window._r8Moeda(c.valorHojePlano) + ' do plano à vista + ' + window._r8Moeda(c.frete) + ' do frete do 1º envio). ' + futurosAvista;
+            ? 'Hoje você paga ' + window._r8Moeda(c.valorHojePlano) + ' do plano à vista + fretes dos ' + c.meses + ' envios a confirmar. ' + futurosAvista
+            : 'Hoje você paga ' + window._r8Moeda(c.valorHoje) + ' (' + window._r8Moeda(c.valorHojePlano) + ' do plano à vista + ' + window._r8Moeda(c.freteTotalAvista) + ' dos fretes dos ' + c.meses + ' envios, ' + c.meses + 'x ' + window._r8Moeda(c.frete) + '). ' + futurosAvista;
     }
     var restantes = freteFixo
         ? 'Restam ' + c.parcelasRestantes + ' parcelas mensais de ' + window._r8Moeda(c.parcela) + ', cada uma somada ao frete fixo de ' + window._r8Moeda(freteFixo.valor) + ' daquele envio para ' + freteFixo.cidade + '/' + freteFixo.uf + ', cobrado no mês do envio.'
@@ -1057,8 +1057,8 @@ window._r8RenderFrete = function(){
         var preco = window._r8CalculoPagamento(pl, window._r8FormaPagamento, op.valor);
         h += '<div class="cad-resumo">'
            + '<div><span>Assinatura</span>' + pl.nome + ' · ' + window._r8RotuloPreco(pl, preco.forma) + '</div>'
-           + '<div><span>Frete do 1º envio</span>' + op.nome + ' · ' + window._r8Moeda(op.valor) + '</div>'
-           + '<div class="cad-total"><span>' + (preco.forma === 'parcelado' ? 'Total de hoje (1ª parcela + frete do 1º envio)' : 'Total de hoje (plano à vista + frete do 1º envio)') + '</span>' + window._r8Moeda(preco.valorHoje) + '</div>'
+           + '<div><span>' + (preco.forma === 'avista' ? 'Fretes dos ' + preco.meses + ' envios' : 'Frete do 1º envio') + '</span>' + op.nome + ' · ' + window._r8Moeda(preco.forma === 'avista' ? preco.freteTotalAvista : op.valor) + (preco.forma === 'avista' ? ' (' + preco.meses + 'x ' + window._r8Moeda(op.valor) + ')' : '') + '</div>'
+           + '<div class="cad-total"><span>' + (preco.forma === 'parcelado' ? 'Total de hoje (1ª parcela + frete do 1º envio)' : 'Total de hoje (plano à vista + fretes dos ' + preco.meses + ' envios)') + '</span>' + window._r8Moeda(preco.valorHoje) + '</div>'
            + '<div><span>Pagamento</span>' + window._r8TextoPagamentoHoje(pl, preco.forma, op.valor, f.freteFixo) + '</div>'
            + '</div>';
     }
@@ -1224,7 +1224,7 @@ window._r8MontarCliente = function(d){
         total: d.totalHoje,
         criadoEm: new Date().toISOString(),
         observacoes: 'Cadastro pela landing page — AGUARDANDO PAGAMENTO PIX. Conferir o pagamento antes da primeira entrega.'
-            + (d.freteFixo ? ' Frete fixo de ' + window._r8Moeda(d.freteFixo.valor) + ' por envio para ' + d.freteFixo.cidade + '/' + d.freteFixo.uf + ', cobrado no mês de cada envio.' : '')
+            + (d.freteFixo ? ' Frete fixo de ' + window._r8Moeda(d.freteFixo.valor) + ' por envio para ' + d.freteFixo.cidade + '/' + d.freteFixo.uf + (d.forma === 'avista' ? ', fretes de todos os envios incluídos no valor de hoje.' : ', cobrado no mês de cada envio.') : '')
     };
 };
 
@@ -1384,7 +1384,7 @@ window._r8HtmlCadastro = function(){
     var htmlPagamento = planoCad
         ? '<div class="cad-secao"><i class="fas fa-credit-card"></i> Forma de pagamento — ' + planoCad.nome + '</div>'
           + '<div class="cad-grid">'
-          + '<label class="cad-campo cad-full" style="display:flex;gap:10px;align-items:center;cursor:pointer"><input type="radio" name="formaPagamentoAssinante" value="avista"' + (formaAtual === 'avista' ? ' checked' : '') + '> <span>À vista — <strong>' + window._r8Moeda(planoCad.avista) + '</strong> (plano pago de uma vez; hoje + frete do 1º envio, e os fretes seguintes calculados a cada envio e cobrados no mês do envio)</span></label>'
+          + '<label class="cad-campo cad-full" style="display:flex;gap:10px;align-items:center;cursor:pointer"><input type="radio" name="formaPagamentoAssinante" value="avista"' + (formaAtual === 'avista' ? ' checked' : '') + '> <span>À vista — <strong>' + window._r8Moeda(planoCad.avista) + '</strong> (plano pago de uma vez; hoje já inclui os fretes de todos os envios do plano, sem cobrança nos meses seguintes)</span></label>'
           + '<label class="cad-campo cad-full" style="display:flex;gap:10px;align-items:center;cursor:pointer"><input type="radio" name="formaPagamentoAssinante" value="parcelado"' + (formaAtual === 'parcelado' ? ' checked' : '') + '> <span>Mensal parcelado — <strong>' + window._r8RotuloPreco(planoCad, 'parcelado') + '</strong> (acréscimo de 8% sobre o à vista; hoje só a 1ª parcela + frete do 1º envio; nos meses seguintes, parcela + frete daquele envio, calculado a cada envio)</span></label>'
           + '</div>'
         : '<div class="cad-secao"><i class="fas fa-credit-card"></i> Forma de pagamento</div><p>Escolha um plano na seção Clube do Assinante.</p>';
