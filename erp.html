@@ -28,7 +28,7 @@
     // aparelhos (link, app, qualquer celular/tablet), assim que tiverem
     // internet — sem nenhuma ação do usuário.
     // ══════════════════════════════════════════════════════════════════
-    window.R8_BUILD = '2026-12-28-2';
+    window.R8_BUILD = '2026-12-28-3';
     // Endereço público do sistema (usado nos QR Codes de lote, barril, equipamento e câmara fria). Para trocar de domínio, altere só esta linha.
     window.R8_URL_PUBLICA = 'https://rota8cervejaria.com.br';
     // Data de hoje (AAAA-MM-DD) no horário LOCAL — toISOString() usa UTC e, depois das 21h no Brasil, devolvia amanhã.
@@ -1918,6 +1918,43 @@
 #telaFinanceiro .toast.warn{background:#92400e;color:#fff;}
 #telaFinanceiro .toast.err{background:#7f1d1d;color:#fff;}
 #telaFinanceiro svg{display:inline-block;vertical-align:middle;}
+
+        /* ═══ LAYOUT v20 — L1+L3 (somente visual, nenhuma função alterada) ═══
+           L1: ícones de menu/cards/drawer na identidade dourado/preto.
+           Cor continua só como semáforo: badges, status, alertas e Zona de
+           Perigo NÃO são alcançados por estas regras.
+           L3: fonte mínima de 12px e contraste maior nos cinzas claros. */
+        .card-menu i,.card-sub i,.admin-menu-card i,.rel-ico i{color:#8a6414!important}
+        .rel-ico{background:#f3e9d2!important}
+        .card-menu[onclick*="telaZonaPerigo"] i,.card-sub[onclick*="telaZonaPerigo"] i{color:#991b1b!important}
+        .erp-drawer-item i{color:#c49a2b!important}
+        .erp-drawer-logout i{color:#ef4444!important}
+        .erp-drawer-section{font-size:12px;color:#c9b896}
+        .card-menu span,.card-sub span,.admin-menu-card span{font-size:12px}
+        .card-sub small{font-size:12px;color:#52637a}
+        .btn-backup{font-size:12px}
+        .r8-card-meta,.r8-card details>summary,.r8-card-item{font-size:12px}
+        .past-metrica-label{font-size:12px;color:#5f5f5f}
+        .pub-barril-row-tipo,.pub-loc-sub,.pub-sem-barril,.pub-mov-obs,.pub-resp-sub,.pub-auth-text{color:#5f6f84}
+        .pub-estilo-card small{font-size:12px;color:#5f6f84}
+        /* L3: textos inline abaixo de 12px sobem para 12px */
+        [style*="font-size:7px"],[style*="font-size: 7px"],
+        [style*="font-size:8px"],[style*="font-size: 8px"],
+        [style*="font-size:9px"],[style*="font-size: 9px"],
+        [style*="font-size:9.5px"],[style*="font-size: 9.5px"],
+        [style*="font-size:10px"],[style*="font-size: 10px"],
+        [style*="font-size:10.5px"],[style*="font-size: 10.5px"],
+        [style*="font-size:11px"],[style*="font-size: 11px"],
+        [style*="font-size:11.5px"],[style*="font-size: 11.5px"]{font-size:12px!important}
+        /* L3: cinzas claros de texto ganham contraste (fundo claro) */
+        [style*="color:#94a3b8"],[style*="color: #94a3b8"]{color:#5f6f84!important}
+        [style*="color:#64748b"],[style*="color: #64748b"]{color:#52637a!important}
+        [style*="color:#999"],[style*="color: #999"]{color:#595959!important}
+        [style*="color:#888"],[style*="color: #888"]{color:#5f5f5f!important}
+        [style*="color:#a8a29e"],[style*="color: #a8a29e"]{color:#6f6a63!important}
+        [style*="color:#a89a86"],[style*="color: #a89a86"]{color:#77694f!important}
+        [style*="color:#8a7a68"],[style*="color: #8a7a68"]{color:#6e5f4d!important}
+        [style*="color:#aaa"],[style*="color: #aaa"]{color:#595959!important}
 
 </style>
 <script>
@@ -8594,19 +8631,19 @@ window.renderDashboard = function() {
     var h = '';
 
     // KPIs row 1 - Produção
-    h += '<div style="font-size:10px;font-weight:700;color:#6b5b4e;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px">🍺 Produção</div>';
+    h += '<div style="font-size:10px;font-weight:700;color:#6b5b4e;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px"><i class="fas fa-industry" style="color:#8a6414" aria-hidden="true"></i> Produção</div>';
     h += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px">';
-    h += _dashKpi('Lotes em Produção', emProducao, '#F59E0B', 'fa-industry', emProducao>0?'Em andamento':'Nenhum ativo');
-    h += _dashKpi('Lotes no Mês', lotesMes, '#8B5CF6', 'fa-calendar-check', nomeMes);
-    h += _dashKpi('Prontos p/ Envasar', prontoEnvasar, '#10b981', 'fa-beer', prontoEnvasar>0?'Aguardando envase':'');
-    h += _dashKpi('Câmara Fria', volCamara.toFixed(2).replace('.',',')+' L', '#3b82f6', 'fa-temperature-low', 'Produto acabado');
+    h += _dashKpi('Lotes em Produção', emProducao, '#8a6414', 'fa-industry', emProducao>0?'Em andamento':'Nenhum ativo');
+    h += _dashKpi('Lotes no Mês', lotesMes, '#8a6414', 'fa-calendar-check', nomeMes);
+    h += _dashKpi('Prontos p/ Envasar', prontoEnvasar, '#8a6414', 'fa-beer', prontoEnvasar>0?'Aguardando envase':'');
+    h += _dashKpi('Câmara Fria', volCamara.toFixed(2).replace('.',',')+' L', '#8a6414', 'fa-temperature-low', 'Produto acabado');
     h += '</div>';
 
     // KPIs row 2 - Financeiro
-    h += '<div style="font-size:10px;font-weight:700;color:#6b5b4e;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px">💰 Financeiro — '+nomeMes+'</div>';
+    h += '<div style="font-size:10px;font-weight:700;color:#6b5b4e;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px"><i class="fas fa-wallet" style="color:#8a6414" aria-hidden="true"></i> Financeiro — '+nomeMes+'</div>';
     h += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px">';
-    h += _dashKpi('Volume Vendido', volVendidoMes.toFixed(1)+'L', '#16a34a', 'fa-chart-line', 'PDV + TAP');
-    h += _dashKpi('Receita do Mês', 'R$'+receitaMes.toFixed(0), receitaMes>0?'#16a34a':'#94a3b8', 'fa-dollar-sign', receitaMes>0?'Registrado':'Sem vendas');
+    h += _dashKpi('Volume Vendido', volVendidoMes.toFixed(1)+'L', '#8a6414', 'fa-chart-line', 'PDV + TAP');
+    h += _dashKpi('Receita do Mês', 'R$'+receitaMes.toFixed(0), '#8a6414', 'fa-dollar-sign', receitaMes>0?'Registrado':'Sem vendas');
     h += '</div>';
 
     // KPIs row 3 - Alertas
@@ -8726,7 +8763,7 @@ window._r8HtmlFermentacaoAndamento = function() {
     if (!ativos.length) return '';
     ativos.sort(function(x, y) { return (y.p.acao ? 1 : 0) - (x.p.acao ? 1 : 0) || (y.p.pct || 0) - (x.p.pct || 0); });
     var cor = { ativa: '#3b82f6', perto: '#f59e0b', ponto80: '#dc2626', fg: '#f59e0b', estabilizada: '#10b981', 'sem-fg': '#94a3b8' };
-    var h = '<div style="font-size:10px;font-weight:700;color:#6b5b4e;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px">🍺 Fermentação em andamento</div><div style="display:flex;flex-direction:column;gap:10px;margin-bottom:16px">';
+    var h = '<div style="font-size:10px;font-weight:700;color:#6b5b4e;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px"><i class="fas fa-flask" style="color:#8a6414" aria-hidden="true"></i> Fermentação em andamento</div><div style="display:flex;flex-direction:column;gap:10px;margin-bottom:16px">';
     ativos.forEach(function(a) {
         var p = a.p, c = cor[p.estado] || '#94a3b8', w = p.pct == null ? 0 : Math.min(100, p.pct);
         h += '<div style="background:#fff;border:1.5px solid ' + (p.acao ? '#dc2626' : '#e5d9bd') + ';border-radius:14px;padding:12px 14px">'
@@ -11124,7 +11161,7 @@ window._r8MostrarRevisao = function(rev, opcoes) {
     opcoes = opcoes || {};
     var item = function(t, cor, bg) { return '<div style="font-size:12.5px;color:' + cor + ';background:' + bg + ';border-radius:10px;padding:8px 10px;margin-bottom:6px">' + R8.esc(t) + '</div>'; };
     var total = rev.importantes.length + rev.avisos.length;
-    var corpo = '<div style="font-weight:800;font-size:17px;color:#2c1810;margin-bottom:4px">📋 Revisão da ficha</div>'
+    var corpo = '<div style="font-weight:800;font-size:17px;color:#2c1810;margin-bottom:4px"><i class="fas fa-clipboard-list" style="color:#8a6414" aria-hidden="true"></i> Revisão da ficha</div>'
         + '<div style="font-size:12px;color:#7a6a5a;margin-bottom:12px">' + (total ? total + ' ponto(s) para conferir.' : 'Tudo certo: nenhuma pendência encontrada.') + '</div>'
         + (rev.importantes.length ? '<div style="font-size:11px;font-weight:800;color:#991b1b;margin:6px 0">IMPORTANTE (' + rev.importantes.length + ')</div>' + rev.importantes.map(function(t) { return item(t, '#7f1d1d', '#fef2f2'); }).join('') : '')
         + (rev.avisos.length ? '<div style="font-size:11px;font-weight:800;color:#92400e;margin:10px 0 6px">ATENÇÃO (' + rev.avisos.length + ')</div>' + rev.avisos.map(function(t) { return item(t, '#78350f', '#fffbeb'); }).join('') : '');
@@ -14946,7 +14983,7 @@ window.renderCustoPorLote = function() {
     var litrosVendidos = receitaPDV + receitaTAP;
 
     var h = '<div class="custo-lote-card">'
-        + '<div class="custo-lote-titulo">🍺 Lote <strong>'+R8.esc(lote)+'</strong> — '+R8.esc(ficha.estilo)+'</div>'
+        + '<div class="custo-lote-titulo"><i class="fas fa-beer" style="color:#8a6414" aria-hidden="true"></i> Lote <strong>'+R8.esc(lote)+'</strong> — '+R8.esc(ficha.estilo)+'</div>'
         + '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:14px">'
         + _kpiMini('Custo de Insumos', R8.formatarMoeda(c.totalCusto), '#ef4444')
         + _kpiMini('Rateio de Utilidades', R8.formatarMoeda(c.rateioUtilidades), '#0ea5e9')
@@ -20247,7 +20284,7 @@ window.renderDashboard = function() {
     var eficMedia = fichasComEfic.length ? fichasComEfic.reduce(function(a,f){var e=((parseFloat(f.og)-1)/(parseFloat(f.ogPlan)-1))*100;return a+e;},0)/fichasComEfic.length : null;
     var analises = dadosERP.analisesSensoriais || [];
     var notaMedia = analises.length ? analises.reduce(function(a,s){return a+s.total;},0)/analises.length : null;
-    var extra = window._r8HtmlFermentacaoAndamento() + window._r8HtmlValidadeChope() + window._r8HtmlBarrisClientes() + window._r8HtmlRendimento() + '<div style="font-size:10px;font-weight:700;color:#6b5b4e;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px">📊 Qualidade & Desempenho</div>';
+    var extra = window._r8HtmlFermentacaoAndamento() + window._r8HtmlValidadeChope() + window._r8HtmlBarrisClientes() + window._r8HtmlRendimento() + '<div style="font-size:10px;font-weight:700;color:#6b5b4e;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px"><i class="fas fa-chart-bar" style="color:#8a6414" aria-hidden="true"></i> Qualidade & Desempenho</div>';
     extra += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px">';
     extra += _dashKpi('OG atingida',eficMedia?eficMedia.toFixed(1)+'%':'—', eficMedia?(eficMedia>=80?'#10b981':eficMedia>=70?'#f59e0b':'#ef4444'):'#94a3b8','fa-percentage', eficMedia?'OG real ÷ OG planejada':'Sem dados');
     extra += _dashKpi('Nota Sensorial',notaMedia?notaMedia.toFixed(1)+'/60':'—', notaMedia?(notaMedia>=48?'#10b981':notaMedia>=36?'#c49a2b':'#ef4444'):'#94a3b8','fa-star', notaMedia?'Degustações':'Sem análises');
@@ -20846,7 +20883,7 @@ if(document.readyState === 'loading'){
         <button class="btn-tela-voltar" onclick="irParaTelaERP('telaMenu')"><i class="fas fa-arrow-left"></i> Voltar</button>
         <h2 style="text-align:center;margin:12px 0 16px"><i class="fas fa-user-shield"></i> Administrativo</h2>
         <div id="painelAdministrativo" style="display:none;margin-bottom:14px;padding-top:14px;border-top:1px dashed #e8dccc">
-            <div style="text-align:center;font-size:11px;font-weight:700;color:#7a6a5a;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">🔒 Administrativo</div>
+            <div style="text-align:center;font-size:11px;font-weight:700;color:#7a6a5a;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px"><i class="fas fa-lock" style="color:#8a6414" aria-hidden="true"></i> Administrativo</div>
             <div style="text-align:center;margin-bottom:10px">
                 <div id="painelAdminNome" style="font-weight:700;color:#2c1810;font-size:14px"></div>
                 <div id="painelAdminEmail" style="font-size:12px;color:#8a7a68"></div>
@@ -21542,11 +21579,11 @@ if(document.readyState === 'loading'){
 
         <!-- Tabs -->
         <div style="display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap">
-            <button id="tabCustoInsumos" onclick="mostrarAbaCustosERP('insumos')" class="btn-tab-custos btn-tab-ativo">📦 Estoque</button>
-            <button id="tabCustoLote"    onclick="mostrarAbaCustosERP('lote')"    class="btn-tab-custos">🍺 Por Lote</button>
-            <button id="tabCustoDRE"     onclick="mostrarAbaCustosERP('dre')"     class="btn-tab-custos">📊 DRE</button>
-            <button id="tabCustoGrafico" onclick="mostrarAbaCustosERP('grafico')" class="btn-tab-custos">📈 Gráfico</button>
-            <button id="tabCustoMargem"  onclick="mostrarAbaCustosERP('margem')"  class="btn-tab-custos">🎯 Margem/Estilo</button>
+            <button id="tabCustoInsumos" onclick="mostrarAbaCustosERP('insumos')" class="btn-tab-custos btn-tab-ativo"><i class="fas fa-box" style="color:#8a6414" aria-hidden="true"></i> Estoque</button>
+            <button id="tabCustoLote"    onclick="mostrarAbaCustosERP('lote')"    class="btn-tab-custos"><i class="fas fa-beer" style="color:#8a6414" aria-hidden="true"></i> Por Lote</button>
+            <button id="tabCustoDRE"     onclick="mostrarAbaCustosERP('dre')"     class="btn-tab-custos"><i class="fas fa-chart-bar" style="color:#8a6414" aria-hidden="true"></i> DRE</button>
+            <button id="tabCustoGrafico" onclick="mostrarAbaCustosERP('grafico')" class="btn-tab-custos"><i class="fas fa-chart-line" style="color:#8a6414" aria-hidden="true"></i> Gráfico</button>
+            <button id="tabCustoMargem"  onclick="mostrarAbaCustosERP('margem')"  class="btn-tab-custos"><i class="fas fa-bullseye" style="color:#8a6414" aria-hidden="true"></i> Margem/Estilo</button>
         </div>
 
         <!-- Aba: Estoque (original) -->
@@ -21594,7 +21631,7 @@ if(document.readyState === 'loading'){
         <!-- Aba: Margem por Estilo (CPV real) -->
         <div id="abaMargem" style="display:none">
             <div style="background:#fef9ec;border:1px solid #f3e2b3;border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:13px;color:#92400e">
-                <strong>🎯 Custo vs. Receita por Estilo</strong> — Calculado com base nas movimentações reais de insumos (baixas de estoque) e nas vendas registradas. Quanto maior a margem %, mais rentável o estilo.
+                <strong><i class="fas fa-bullseye" style="color:#8a6414" aria-hidden="true"></i> Custo vs. Receita por Estilo</strong> — Calculado com base nas movimentações reais de insumos (baixas de estoque) e nas vendas registradas. Quanto maior a margem %, mais rentável o estilo.
             </div>
             <div id="margemEstiloContainer"></div>
         </div>
@@ -22058,7 +22095,7 @@ if(document.readyState === 'loading'){
         </div>
 
         <!-- Produção -->
-        <div style="font-size:10px;font-weight:700;color:#2c1810;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px">📋 Produção</div>
+        <div style="font-size:10px;font-weight:700;color:#2c1810;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px"><i class="fas fa-clipboard-list" style="color:#8a6414" aria-hidden="true"></i> Produção</div>
 
         <div class="rel-card">
             <div class="rel-ico" style="background:#fef3c7"><i class="fas fa-file-alt" style="color:#c49a2b"></i></div>
@@ -22079,7 +22116,7 @@ if(document.readyState === 'loading'){
         </div>
 
         <!-- Estoque e Custos -->
-        <div style="font-size:10px;font-weight:700;color:#2c1810;text-transform:uppercase;letter-spacing:0.5px;margin:12px 0 8px">📦 Estoque & Custos</div>
+        <div style="font-size:10px;font-weight:700;color:#2c1810;text-transform:uppercase;letter-spacing:0.5px;margin:12px 0 8px"><i class="fas fa-box" style="color:#8a6414" aria-hidden="true"></i> Estoque & Custos</div>
 
         <div class="rel-card">
             <div class="rel-ico" style="background:#d1fae5"><i class="fas fa-boxes" style="color:#10b981"></i></div>
@@ -22133,7 +22170,7 @@ if(document.readyState === 'loading'){
         </div>
 
         <!-- Financeiro -->
-        <div style="font-size:10px;font-weight:700;color:#2c1810;text-transform:uppercase;letter-spacing:0.5px;margin:12px 0 8px">💰 Compras</div>
+        <div style="font-size:10px;font-weight:700;color:#2c1810;text-transform:uppercase;letter-spacing:0.5px;margin:12px 0 8px"><i class="fas fa-coins" style="color:#8a6414" aria-hidden="true"></i> Compras</div>
 
         <div class="rel-card">
             <div class="rel-ico" style="background:#ffedd5"><i class="fas fa-cart-shopping" style="color:#c2410c"></i></div>
