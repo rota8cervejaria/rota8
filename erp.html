@@ -28,7 +28,7 @@
     // aparelhos (link, app, qualquer celular/tablet), assim que tiverem
     // internet — sem nenhuma ação do usuário.
     // ══════════════════════════════════════════════════════════════════
-    window.R8_BUILD = '2026-12-28-7';
+    window.R8_BUILD = '2026-12-28-8';
     // Endereço público do sistema (usado nos QR Codes de lote, barril, equipamento e câmara fria). Para trocar de domínio, altere só esta linha.
     window.R8_URL_PUBLICA = 'https://rota8cervejaria.com.br';
     // Data de hoje (AAAA-MM-DD) no horário LOCAL — toISOString() usa UTC e, depois das 21h no Brasil, devolvia amanhã.
@@ -10475,7 +10475,7 @@ window.gerarQREquipamento = function(codigo, containerId) {
     if (!t) { R8.toast.erro('Equipamento não encontrado.'); return; }
 
     containerId = containerId || 'qrTanqueContainer';
-    var url = window.R8_URL_PUBLICA + '/?equipamento=' + encodeURIComponent(codigo);
+    var url = window.R8_URL_PUBLICA + '/erp.html?equipamento=' + encodeURIComponent(codigo);
     var c = document.getElementById(containerId);
     var imgId = '_qrTanqueImg_' + containerId, btnId = '_btnPdfTanque_' + containerId;
     if (c) {
@@ -13699,7 +13699,7 @@ window.atualizarLocalizacaoBarris = function() {
 
     function _linhaBarril(item) {
         var b = item.b;
-        var url = window.R8_URL_PUBLICA + '/?barril=' + encodeURIComponent(b.codigo);
+        var url = window.R8_URL_PUBLICA + '/erp.html?barril=' + encodeURIComponent(b.codigo);
         return '<div class="item-lista" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">'
             + '<span style="flex:1;min-width:0;white-space:normal;word-break:break-word">'
             + '<strong>' + R8.esc(b.codigo) + '</strong>'
@@ -13844,7 +13844,7 @@ window.gerarQRBarril = function(codigo, containerId) {
     if (!b) { R8.toast.erro('Barril não encontrado.'); return; }
 
     containerId = containerId || 'qrBarrilContainer';
-    var url = window.R8_URL_PUBLICA + '/?barril=' + encodeURIComponent(codigo);
+    var url = window.R8_URL_PUBLICA + '/erp.html?barril=' + encodeURIComponent(codigo);
     var c = document.getElementById(containerId);
     var imgId = '_qrBarrilImg_' + containerId, btnId = '_btnPdfBarril_' + containerId;
     if (c) {
@@ -13871,7 +13871,7 @@ window.gerarQRBarril = function(codigo, containerId) {
 // ?local=camarafria, que mostra a situação agregada de barris no momento
 // do escaneamento (ver window.mostrarLocalizacaoCamaraFriaPub).
 window.gerarQRCamaraFria = function() {
-    var url = window.R8_URL_PUBLICA + '/?local=camarafria';
+    var url = window.R8_URL_PUBLICA + '/erp.html?local=camarafria';
     var c = document.getElementById('qrCamaraFriaContainer');
     if (!c) return;
     c.innerHTML = '<div style="background:#fff;border:1.5px solid #c49a2b;border-radius:14px;padding:16px;display:inline-block">'
@@ -15546,7 +15546,7 @@ function atualizarProdutosRastreio(){
     var specs=[];
     c.innerHTML=lista.map(function(f,i){
         var thumbId='thumbProd_'+i;
-        specs.push({id:thumbId,url:window.R8_URL_PUBLICA + '/?lote='+encodeURIComponent(f.lote)});
+        specs.push({id:thumbId,url:window.R8_URL_PUBLICA + '/erp.html?lote='+encodeURIComponent(f.lote)});
         return '<div class="rastreio-card">'
             + '<div class="rastreio-qr-thumb" id="'+thumbId+'" title="Ampliar QR Code" data-r8-fn="gerarQRProduto" data-r8-arg="' + R8.esc(f.lote) + '"><i class="fas fa-spinner fa-spin"></i></div>'
             + '<div class="rc-info">'
@@ -15717,7 +15717,7 @@ window.gerarQRProduto=function(lote){
     // completa do lote, que já traz Ficha Técnica (insumos, mosturação,
     // linha do tempo), Barris (destino de cada unidade — Câmara Fria/PDV/
     // TAP) e Movimentações (Entrada/Saída/Saldo) — tudo em 1 único escaneio.
-    var url=window.R8_URL_PUBLICA + '/?lote='+encodeURIComponent(lote);
+    var url=window.R8_URL_PUBLICA + '/erp.html?lote='+encodeURIComponent(lote);
     var c=document.getElementById('qrcodeContainer');
     c.innerHTML='<p style="font-size:12px;margin-bottom:8px;font-weight:bold">Lote: '+lote+'</p>'
         +'<div id="_qrProdutoImg" style="min-height:60px;display:flex;align-items:center;justify-content:center"><i class="fas fa-spinner fa-spin" style="color:#94a3b8"></i></div>'
@@ -15730,7 +15730,7 @@ window.gerarQRProduto=function(lote){
 };
 window.gerarQRFicha=function(lote){
     var f=dadosERP.fichasTecnicas.find(function(x){return x.lote===lote;});if(!f)return;
-    var url=window.R8_URL_PUBLICA + '/?lote='+encodeURIComponent(lote);
+    var url=window.R8_URL_PUBLICA + '/erp.html?lote='+encodeURIComponent(lote);
     var label='Ficha: '+lote+' — '+f.estilo;
     var c=document.getElementById('qrFichaContainer');
     c.innerHTML='<p style="font-size:12px;margin-bottom:8px;font-weight:bold">'+label+'</p>'
@@ -15744,7 +15744,7 @@ window.gerarQRFicha=function(lote){
 };
 window.gerarQRFichaInversa=function(lote){
     var f=dadosERP.fichasTecnicas.find(function(x){return x.lote===lote;});if(!f)return;
-    var url=window.R8_URL_PUBLICA + '/?lote='+encodeURIComponent(lote);
+    var url=window.R8_URL_PUBLICA + '/erp.html?lote='+encodeURIComponent(lote);
     var label='Ficha: '+lote+' — '+f.estilo;
     var c=document.getElementById('qrInversaContainer');
     c.innerHTML='<p style="font-size:12px;margin-bottom:8px;font-weight:bold">'+label+'</p>'
@@ -15765,7 +15765,7 @@ function atualizarFichasRastreio(){
     var specs=[];
     c.innerHTML=dadosERP.fichasTecnicas.map(function(f,i){
         var thumbId='thumbFicha_'+i;
-        specs.push({id:thumbId,url:window.R8_URL_PUBLICA + '/?lote='+encodeURIComponent(f.lote)});
+        specs.push({id:thumbId,url:window.R8_URL_PUBLICA + '/erp.html?lote='+encodeURIComponent(f.lote)});
         return '<div class="rastreio-card">'
             + '<div class="rastreio-qr-thumb" id="'+thumbId+'" title="Ampliar QR Code" data-lote="' + R8.esc(f.lote) + '" onclick="gerarQRFicha(this.getAttribute(\'data-lote\'))"><i class="fas fa-spinner fa-spin"></i></div>'
             + '<div class="rc-info">'
@@ -15793,8 +15793,8 @@ window._r8UrlQRVenda=function(v){
     // Barril com código individual: aponta pro Destino do Barril (histórico
     // de todas as saídas daquele barril). Sem código individual: aponta
     // direto pra esta venda/transferência específica (não o lote inteiro).
-    if(v.embalagemCodigo) return window.R8_URL_PUBLICA + '/?barril='+encodeURIComponent(v.embalagemCodigo);
-    return window.R8_URL_PUBLICA + '/?venda='+encodeURIComponent(v.id||'');
+    if(v.embalagemCodigo) return window.R8_URL_PUBLICA + '/erp.html?barril='+encodeURIComponent(v.embalagemCodigo);
+    return window.R8_URL_PUBLICA + '/erp.html?venda='+encodeURIComponent(v.id||'');
 };
 function atualizarVendasRastreio(){
     window._r8MigrarIdsVendas();
@@ -15843,7 +15843,7 @@ window.gerarQRVenda=function(idx){
 window.gerarEtiquetaPDF=function(lote){
     var f=dadosERP.fichasTecnicas.find(function(x){return x.lote===lote;});
     if(!f){R8.toast.erro('Ficha não encontrada.');return;}
-    var url=window.R8_URL_PUBLICA + '/?lote='+encodeURIComponent(lote);
+    var url=window.R8_URL_PUBLICA + '/erp.html?lote='+encodeURIComponent(lote);
     r8QRComLogo(url,4).then(function(qrResult){
     var qrSrc=qrResult.dataUrl;
     // Perfil sensorial do estilo
@@ -16036,7 +16036,7 @@ window.filtrarProdutosRastreio=function(){
     var specs=[];
     c.innerHTML=lista.map(function(f,i){
         var thumbId='thumbProd_'+i;
-        specs.push({id:thumbId,url:window.R8_URL_PUBLICA + '/?lote='+encodeURIComponent(f.lote)});
+        specs.push({id:thumbId,url:window.R8_URL_PUBLICA + '/erp.html?lote='+encodeURIComponent(f.lote)});
         return '<div class="rastreio-card">'
             + '<div class="rastreio-qr-thumb" id="'+thumbId+'" title="Ampliar QR Code" data-r8-fn="gerarQRProduto" data-r8-arg="' + R8.esc(f.lote) + '"><i class="fas fa-spinner fa-spin"></i></div>'
             + '<div class="rc-info">'
@@ -18377,7 +18377,7 @@ window.mostrarLocalizacaoLotePub = function(lote) {
                 + '</div>';
             return;
         }
-        var qrUrl = window.R8_URL_PUBLICA + '/?lote=' + encodeURIComponent(f.lote);
+        var qrUrl = window.R8_URL_PUBLICA + '/erp.html?lote=' + encodeURIComponent(f.lote);
         c.innerHTML = '<div class="pub-screen">'
             + _pubHeader('Localização do Lote', 'window._qrModoAtivo=false;mostrarLandingPage()')
             + '<div class="pub-hero">'
@@ -18819,7 +18819,7 @@ function _renderizarConteudoLote(container, f, ctx) {
     }
 
     // QR com logo Rota 8 centralizado
-    var qrUrl = window.R8_URL_PUBLICA + '/?lote='+encodeURIComponent(lote);
+    var qrUrl = window.R8_URL_PUBLICA + '/erp.html?lote='+encodeURIComponent(lote);
 
     container.innerHTML = '<div class="pub-screen">'
         + _pubHeader('Rastreabilidade', 'window._qrModoAtivo=false;mostrarLandingPage()')
@@ -19594,7 +19594,7 @@ window.atualizarRastreioInverso = function() {
     resultados.forEach(function(r,idx) {
         var f = r.ficha;
         var thumbId='thumbInv_'+idx;
-        specs.push({id:thumbId,url:window.R8_URL_PUBLICA + '/?lote='+encodeURIComponent(f.lote)});
+        specs.push({id:thumbId,url:window.R8_URL_PUBLICA + '/erp.html?lote='+encodeURIComponent(f.lote)});
         h += '<div class="rastreio-card" style="align-items:flex-start;flex-wrap:wrap">';
         h += '<div class="rastreio-qr-thumb" id="'+thumbId+'" title="Ampliar QR Code" data-lote="'+R8.esc(f.lote)+'" onclick="gerarQRFichaInversa(this.getAttribute(\'data-lote\'))"><i class="fas fa-spinner fa-spin"></i></div>';
         h += '<div class="rc-info">';

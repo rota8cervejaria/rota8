@@ -3,6 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes, viewport-fit=cover">
+    <script>
+    // QR de rastreio (lote/tanque/barril/etc.) aponta para a raiz nos QRs
+    // ja impressos; a pagina publica de rastreio vive no erp.html.
+    (function(){var p=new URLSearchParams(window.location.search);
+    var chaves=['lote','barril','equipamento','tanque','local','venda','sanitizacao','cerveja','estilo'];
+    for(var i=0;i<chaves.length;i++){if(p.get(chaves[i])){window.location.replace('erp.html'+window.location.search);return;}}})();
+    </script>
     <meta name="theme-color" content="#c49a2b">
     <title>Rota 8 Cervejaria — Confraria e Clube do Assinante | Porto Belo/SC</title>
     <meta name="description" content="Rota 8 Cervejaria: microcervejaria artesanal e brewpub em Porto Belo (SC). Conheça a Confraria, o Clube do Assinante e os estilos Rota 8.">
