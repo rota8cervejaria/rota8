@@ -28,7 +28,7 @@
     // aparelhos (link, app, qualquer celular/tablet), assim que tiverem
     // internet — sem nenhuma ação do usuário.
     // ══════════════════════════════════════════════════════════════════
-    window.R8_BUILD = '2026-12-27-9';
+    window.R8_BUILD = '2026-12-27-11';
     // Endereço público do sistema (usado nos QR Codes de lote, barril, equipamento e câmara fria). Para trocar de domínio, altere só esta linha.
     window.R8_URL_PUBLICA = 'https://rota8cervejaria.com.br';
     // Data de hoje (AAAA-MM-DD) no horário LOCAL — toISOString() usa UTC e, depois das 21h no Brasil, devolvia amanhã.
@@ -3104,12 +3104,26 @@ window._r8SaudeSalvar = function(reg) {
 window._r8SaudeRegistrarSyncOk = function(ts) {
     var reg = window._r8SaudeLer();
     reg.ultimoSyncOkTs = window._r8SaudeTsValido(ts) || Date.now();
+    // Recuperação (2026-12-27): sync OK depois do erro encerra o alerta —
+    // o painel não continua exibindo um erro já resolvido como se fosse atual.
+    if (reg.ultimoSyncErro && reg.ultimoSyncOkTs >= reg.ultimoSyncErro.ts)
+        reg.ultimoSyncErro = null;
     return window._r8SaudeSalvar(reg);
 };
 window._r8SaudeRegistrarSyncErro = function(mensagem, ts) {
     var reg = window._r8SaudeLer();
+    var bruto = String(mensagem || 'Erro de sincronização');
+    // Mensagem legível no painel (2026-12-27): código técnico do Firebase
+    // vira explicação + o que acontece com a edição; o código fica no fim.
+    var legivel = bruto;
+    if (/permission[_ ]denied/i.test(bruto))
+        legivel = 'Permissão negada no Firebase — confira se está logado com conta aprovada; a edição ficou pendente neste aparelho. (' + bruto + ')';
+    else if (/offline|network|unavailable|disconnected/i.test(bruto))
+        legivel = 'Sem conexão com o Firebase — edição pendente neste aparelho, será enviada ao reconectar. (' + bruto + ')';
+    else if (/undefined/i.test(bruto))
+        legivel = 'Um campo inválido impediu a gravação — edição pendente neste aparelho. (' + bruto + ')';
     reg.ultimoSyncErro = { ts: window._r8SaudeTsValido(ts) || Date.now(),
-                           mensagem: String(mensagem || 'Erro de sincronização').slice(0, 180) };
+                           mensagem: legivel.slice(0, 180) };
     return window._r8SaudeSalvar(reg);
 };
 window._r8SaudeRegistrarBackup = function(tipo, ts) {
@@ -4288,13 +4302,22 @@ if(_toggleSenhaEl) _toggleSenhaEl.addEventListener('click', function() {
 function mostrarSync(tipo, msg, autoHideMs) {
     let el = document.getElementById('syncIndicator');
     let msgEl = document.getElementById('syncMsg');
+    if (!el || !msgEl) return;
+    // Geração (2026-12-27): o timer de esconder de um aviso antigo não pode
+    // apagar o aviso atual, e erro sem prazo não fica preso na tela — some
+    // sozinho; a pendência continua registrada no painel de saúde e a
+    // retentativa automática mostra "Sincronizando..." de novo ao tentar.
+    var geracao = (window._r8SyncIndicadorGeracao = (window._r8SyncIndicadorGeracao || 0) + 1);
+    window._r8SyncIndicadorTipo = tipo;
     el.className = 'sync-indicator ' + tipo;
     el.style.display = 'flex';
     msgEl.textContent = msg;
-    if(tipo === 'sync-ok') {
-        setTimeout(function() { el.style.display = 'none'; }, 3000);
-    } else if(autoHideMs) {
-        setTimeout(function() { el.style.display = 'none'; }, autoHideMs);
+    var esconderEm = (tipo === 'sync-ok') ? 3000
+        : (autoHideMs || (tipo === 'sync-error' ? 8000 : 0));
+    if (esconderEm) {
+        setTimeout(function() {
+            if (geracao === window._r8SyncIndicadorGeracao) el.style.display = 'none';
+        }, esconderEm);
     }
     // Etapa 7: se o Administrativo está aberto, o painel de saúde acompanha.
     var telaAdmin = document.getElementById('telaAdministrativo');
@@ -4872,12 +4895,28 @@ function _r8LimparBackupsAntigos(_db, manter) {
 // vez ao concluir", capturando o estado mais novo.
 window._r8SyncEmAndamento = false;
 window._r8SyncRepetir = false;
-function salvarDadosFirebase() {
+window._r8SyncCallbacks = [];
+window._r8SyncUltimoOk = null;
+function salvarDadosFirebase(aoConcluir, _ehRetentativa) {
+    if (typeof aoConcluir === 'function') {
+        if (!Array.isArray(window._r8SyncCallbacks)) window._r8SyncCallbacks = [];
+        window._r8SyncCallbacks.push(aoConcluir);
+    }
+    // Salvamento novo (ação do usuário/botão manual) zera o contador de
+    // retentativas; a retentativa automática não, para o backoff valer.
+    if (!_ehRetentativa && !window._r8SyncEmAndamento) window._r8SyncTentativa = 0;
+    function _encerrarCallbacks(resultado) {
+        var cbs = Array.isArray(window._r8SyncCallbacks) ? window._r8SyncCallbacks : [];
+        window._r8SyncCallbacks = [];
+        cbs.forEach(function(cb) { try { cb(resultado); } catch(e) { if (window.R8 && R8.log) R8.log.umaVezSessao('sync:callback-concluir', e); } });
+    }
     function _concluirSync() {
         window._r8SyncEmAndamento = false;
         if (window._r8SyncRepetir) {
             window._r8SyncRepetir = false;
-            salvarDadosFirebase();
+            salvarDadosFirebase(null, true);
+        } else {
+            _encerrarCallbacks(window._r8SyncUltimoOk === true);
         }
     }
     // 1. Sempre salvar no localStorage
@@ -4909,7 +4948,8 @@ function salvarDadosFirebase() {
     if(!_db || typeof _db.ref !== 'function') {
         mostrarSync('sync-error', '⚠ Firebase indisponível — edição pendente neste aparelho, será enviada ao reconectar');
         if (window._r8SaudeRegistrarSyncErro) window._r8SaudeRegistrarSyncErro('Firebase indisponível — edição pendente neste aparelho');
-        window._r8SyncEmAndamento = false; window._r8SyncRepetir = false;
+        window._r8SyncUltimoOk = false; window._r8SyncRepetir = false;
+        _concluirSync();
         return;
     }
 
@@ -4925,7 +4965,8 @@ function salvarDadosFirebase() {
         R8.log.erro('salvarDadosFirebase:limpeza-sincrona', e);
         if (window._r8SaudeRegistrarSyncErro) window._r8SaudeRegistrarSyncErro(e.message || e);
         try { localStorage.setItem('rota8_sync_pendente', 'true'); } catch(e2){ R8.log.umaVezSessao('sync:marcar-pendente', e2); }
-        window._r8SyncEmAndamento = false; window._r8SyncRepetir = false;
+        window._r8SyncUltimoOk = false; window._r8SyncRepetir = false;
+        _concluirSync();
         return;
     }
 
@@ -4966,6 +5007,8 @@ function salvarDadosFirebase() {
         window._r8RegistrarMeuSyncTs(payload._syncTs);
         _db.ref('erp/rota8cervejaria/dados').set(payload)
             .then(function() {
+                window._r8SyncUltimoOk = true;
+                window._r8SyncTentativa = 0;
                 if (window._r8SaudeRegistrarSyncOk) window._r8SaudeRegistrarSyncOk(payload._syncTs);
                 window._r8UltimoSnapshotServidor = JSON.parse(JSON.stringify(payload));
                 _r8BackupDiarioSeNecessario(_db, payload); // 1 backup por dia, no Firebase
@@ -5008,8 +5051,9 @@ function salvarDadosFirebase() {
                 }
                 R8.log.erro('salvarDadosFirebase:async', err);
                 if (window._r8SaudeRegistrarSyncErro) window._r8SaudeRegistrarSyncErro(msg);
+                window._r8SyncUltimoOk = false;
                 _r8SyncMarcarPendente(modulosAlterados);
-                _reenviarQuandoReconectar(_db);
+                if (!window._r8SyncRepetir) _reenviarQuandoReconectar(_db);
                 _concluirSync();
             });
     }
@@ -5022,7 +5066,8 @@ function salvarDadosFirebase() {
             _r8SyncMarcarPendente(modulosAlterados);
             if (window._r8SaudeRegistrarSyncErro) window._r8SaudeRegistrarSyncErro('Sem leitura do servidor — edição pendente neste aparelho');
             mostrarSync('sync-error', '⚠ Sem leitura do servidor — edição pendente neste aparelho, será enviada ao reconectar', 6000);
-            _reenviarQuandoReconectar(_db);
+            window._r8SyncUltimoOk = false;
+            if (!window._r8SyncRepetir) _reenviarQuandoReconectar(_db);
             _concluirSync();
             return;
         }
@@ -5031,6 +5076,8 @@ function salvarDadosFirebase() {
         var autorServidor = null;
         conflitos.forEach(function(c){ if (!autorServidor && c.autorServidor) autorServidor = c.autorServidor; });
         window._r8SyncEmAndamento = false; // aguardando escolha do usuário
+        window._r8SyncUltimoOk = false;
+        _encerrarCallbacks('conflito');
         window._r8SyncPedirEscolha({
             modulos: conflitos.map(function(c){ return c.modulo; }),
             autorServidor: autorServidor,
@@ -5055,7 +5102,8 @@ function salvarDadosFirebase() {
         R8.log.erro('salvarDadosFirebase:sincrono', e);
         if (window._r8SaudeRegistrarSyncErro) window._r8SaudeRegistrarSyncErro(msgSync);
         try { localStorage.setItem('rota8_sync_pendente', 'true'); } catch(e2){R8.log.erro('salvarDadosFirebase:sync_pendente-sincrono', e2);}
-        window._r8SyncEmAndamento = false; window._r8SyncRepetir = false;
+        window._r8SyncUltimoOk = false; window._r8SyncRepetir = false;
+        _concluirSync();
     }
 }
 
@@ -5064,19 +5112,41 @@ function salvarDadosFirebase() {
 // edição feita offline não fica perdida para sempre esperando o usuário
 // lembrar de salvar de novo.
 window._reenviarPendente = false;
+window._r8SyncTentativa = 0;
 function _reenviarQuandoReconectar(_db) {
     if (window._reenviarPendente) return; // já tem uma espera ativa
+    // Backoff com teto (2026-12-27): antes, erro COM conexão ativa (ex.:
+    // PERMISSION_DENIED) rearmava a espera, o ".info/connected" respondia
+    // "conectado" na hora e a gravação repetia sem parar. Agora espera
+    // 2s, 4s, 8s, 16s, 30s (máx. 5 retentativas) e só tenta conectado;
+    // sucesso zera o contador e salvamento novo também.
+    var tentativa = window._r8SyncTentativa || 0;
+    if (tentativa >= 5) return;
+    window._r8SyncTentativa = tentativa + 1;
     window._reenviarPendente = true;
+    var espera = Math.min(30000, 2000 * Math.pow(2, tentativa));
+    var conectado = false, timer = null, disparou = false;
     var refConectado = _db.ref('.info/connected');
+    function tentar() {
+        if (disparou || !conectado) return;
+        disparou = true;
+        if (timer) clearTimeout(timer);
+        try { refConectado.off('value', handler); } catch(e) { if (window.R8 && R8.log) R8.log.umaVezSessao('sync:desligar-espera-reconexao', e); }
+        window._reenviarPendente = false;
+        salvarDadosFirebase(null, true);
+    }
     var handler = function(snap) {
-        if (snap.val() === true) {
-            refConectado.off('value', handler);
-            window._reenviarPendente = false;
-            console.log('[R8] Conexão restabelecida — regravando dados pendentes...');
-            salvarDadosFirebase();
-        }
+        conectado = (snap.val() === true);
+        if (conectado && !timer) timer = setTimeout(tentar, espera);
+        if (!conectado && timer) { clearTimeout(timer); timer = null; }
     };
-    refConectado.on('value', handler);
+    try { refConectado.on('value', handler); }
+    catch(e) {
+        setTimeout(function() {
+            window._reenviarPendente = false;
+            salvarDadosFirebase(null, true);
+        }, espera);
+    }
 }
 
 // Compatibilidade com código existente
@@ -5317,6 +5387,7 @@ function _ativarSincronizacaoTempoReal() {
     if (window._dadosERPLiveListenerAtivo) return; // evita listener duplicado
     try {
         db.ref('erp/rota8cervejaria/dados').on('value', function(snapshot) {
+            window._r8ListenerTentativas = 0;
             var fbDados = snapshot.val();
             if (!fbDados) return;
             // Detecta se essa atualização veio de OUTRO dispositivo/aba (não é
@@ -5355,8 +5426,27 @@ function _ativarSincronizacaoTempoReal() {
             window._atualizarTelaAtivaEmTempoReal();
             if (pendentes.length) {
                 mostrarSync('sync-error', '⚠ Edição pendente neste aparelho (' + pendentes.join(', ') + ') — salve para decidir o conflito');
+            } else if (window._r8SyncIndicadorTipo === 'sync-error' && !window._r8SyncEmAndamento) {
+                // Leitura boa depois de um erro: indicador se recupera sozinho.
+                mostrarSync('sync-ok', '✓ Sincronizado');
             } else if (_avisarExterno) {
                 try { R8.toast.aviso('🔄 Dados atualizados por outro dispositivo/aba — tela sincronizada automaticamente.', 3500, 'sync-externo'); } catch(e) {}
+            }
+        }, function(err) {
+            // Listener cancelado (ex.: permissão): antes era silêncio e a
+            // sincronização em tempo real morria sem registro. Agora registra
+            // no painel de saúde, avisa sem travar e tenta reativar poucas
+            // vezes; login/abertura nova também reativa.
+            window._dadosERPLiveListenerAtivo = false;
+            R8.log.erro('sync:listener-cancelado', err);
+            if (window._r8SaudeRegistrarSyncErro) window._r8SaudeRegistrarSyncErro('Leitura em tempo real interrompida: ' + ((err && err.message) || err));
+            mostrarSync('sync-error', '⚠ Leitura em tempo real interrompida — será retomada automaticamente');
+            var tentativas = window._r8ListenerTentativas || 0;
+            if (tentativas < 3) {
+                window._r8ListenerTentativas = tentativas + 1;
+                setTimeout(function() {
+                    if (window._r8SessaoLiberada) _ativarSincronizacaoTempoReal();
+                }, Math.min(30000, 5000 * Math.pow(2, tentativas)));
             }
         });
         window._dadosERPLiveListenerAtivo = true;
@@ -5427,7 +5517,7 @@ function carregarDadosFirebase() {
         }
     } catch(e){ R8.log.erro('carregar:cache-local-corrompido', e); }
 
-    function _finalizarCarregamento(offline) {
+    function _finalizarCarregamento(offline, cargaRealConcluida) {
         if (typeof window._dedupCadastrosPorCodigo === 'function') window._dedupCadastrosPorCodigo();
         if (loadEl) loadEl.style.display = 'none';
         carregarERPSistema();
@@ -5440,7 +5530,10 @@ function carregarDadosFirebase() {
         // sistema, mas nunca era chamada em nenhum lugar — por isso a
         // sincronização dependia de ação manual até agora.
         if (typeof _ativarSincronizacaoTempoReal === 'function') _ativarSincronizacaoTempoReal();
-        if (!offline && typeof _r8ConferirBackupAoAbrir === 'function') _r8ConferirBackupAoAbrir();
+        // Backup diário só depois da carga real concluída (dados do servidor
+        // ou base local existente) — nunca do estado vazio transitório de um
+        // aparelho novo ou de uma carga que falhou (2026-12-27).
+        if (!offline && cargaRealConcluida && typeof _r8ConferirBackupAoAbrir === 'function') _r8ConferirBackupAoAbrir();
         if (offline) mostrarSync('sync-error', '⚠ Sem conexão — mostrando último dado salvo neste aparelho', 6000);
     }
 
@@ -5463,9 +5556,15 @@ function carregarDadosFirebase() {
                     divergentes.forEach(function(k){ dadosERP[k] = localFallback[k]; });
                     // Auditoria: união sempre, p/ entrada local ainda não
                     // gravada não sumir na carga (2026-12-27).
-                    if (localFallback)
+                    if (localFallback) {
                         dadosERP._auditoriaLimpaEm = window._r8AuditoriaLimpaEmDe(fbDados, localFallback) || undefined;
                         dadosERP.auditoria = window._r8SyncMesclarAuditoria(fbDados.auditoria, localFallback.auditoria, dadosERP._auditoriaLimpaEm);
+                    } else {
+                        // Aparelho novo, sem cache: a Auditoria é a do servidor,
+                        // normalizada e filtrada pelo marcador de limpeza.
+                        dadosERP._auditoriaLimpaEm = window._r8AuditoriaLimpaEmDe(fbDados, null) || undefined;
+                        dadosERP.auditoria = window._r8SyncMesclarAuditoria(fbDados.auditoria, [], dadosERP._auditoriaLimpaEm);
+                    }
                     window._r8UltimoSnapshotServidor = JSON.parse(JSON.stringify(fbDados));
                     window._r8RegistrarMeuSyncTs(fbDados._syncTs || Date.now());
                     try {
@@ -5496,14 +5595,14 @@ function carregarDadosFirebase() {
                     // Firebase vazio (primeiro uso deste sistema) — sobe o
                     // que existe neste aparelho para virar a base de todos.
                     dadosERP = { ...dadosERP, ...localFallback };
-                    db.ref('erp/rota8cervejaria/dados').set(JSON.parse(JSON.stringify(dadosERP)))
-                        .then(function(){ console.log('[R8] localStorage enviado para Firebase.'); })
-                        .catch(function(e){ R8.log.erro('sync:upload-inicial', e, { toast: true, tipoToast: 'aviso', umaVezPorDia: 'sync-upload-inicial',
-                        mensagemUsuario: 'Não foi possível enviar os dados deste aparelho para a nuvem. Eles continuam salvos aqui; tente sincronizar de novo com internet.' }); });
+                    // Pela fila normal (2026-12-27): gravação direta aqui
+                    // furava fila/versões/Auditoria e, falhando, não marcava
+                    // pendente nem reagendava.
+                    salvarDadosFirebase();
                 } else {
                     _r8AvisarSeDadosVazios(localFallback);
                 }
-                _finalizarCarregamento(false);
+                _finalizarCarregamento(false, !!(fbDados || localFallback));
             })
             .catch(function(err) {
                 R8.log.erro('carregarDadosFirebase', err);
@@ -15516,20 +15615,22 @@ window.filtrarProdutosRastreio=function(){
 
 // BACKUP
 window.sincronizarFirebaseManual=function(){
-    if(!window.db||typeof window.db.ref!=='function'){R8.toast.erro('Firebase não disponível.');return;}
-    mostrarSync('sync-saving','⟳ Sincronizando...');
-    window.db.ref('erp/rota8cervejaria/dados').set(JSON.parse(JSON.stringify(dadosERP)))
-        .then(function(){
-            if (window._r8SaudeRegistrarSyncOk) window._r8SaudeRegistrarSyncOk();
-            mostrarSync('sync-ok','✓ Sincronizado com Firebase!');
-            R8.toast.ok('Dados sincronizados! QR Codes funcionarão agora.');
-        })
-        .catch(function(err){
-            R8.log.erro('sincronizarFirebaseManual', err);
-            if (window._r8SaudeRegistrarSyncErro) window._r8SaudeRegistrarSyncErro(err.message || err);
-            mostrarSync('sync-error','✗ Erro');
-            R8.toast.erro('Erro: '+err.message);
-        });
+    // Pela fila normal (2026-12-27): antes gravava dadosERP direto no nó,
+    // fora da fila — podia sobrescrever outro aparelho, furar a união da
+    // Auditoria/marcador de limpeza e, falhando, deixava o indicador preso
+    // em "✗ Erro" sem marcar pendente nem reagendar. Agora é o mesmo caminho
+    // de todo salvamento, com o resultado confirmado no fim da fila.
+    if(!window.db||typeof window.db.ref!=='function'){
+        if (window._r8SaudeRegistrarSyncErro) window._r8SaudeRegistrarSyncErro('Firebase indisponível — edição pendente neste aparelho');
+        mostrarSync('sync-error','⚠ Firebase indisponível — tente de novo com internet');
+        R8.toast.erro('Firebase não disponível.');
+        return;
+    }
+    salvarDadosFirebase(function(resultado){
+        if (resultado === true) R8.toast.ok('Dados sincronizados! QR Codes funcionarão agora.');
+        else if (resultado === 'conflito') R8.toast.aviso('Há um conflito de sincronização para decidir antes de concluir.');
+        else R8.toast.erro('Não foi possível sincronizar agora — a edição ficou pendente neste aparelho e será reenviada automaticamente. Detalhe no painel de saúde (Administrativo).');
+    });
 };
 
 window.exportarBackupJSON=function(){let b=new Blob([JSON.stringify(dadosERP)],{type:'application/json'});let a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='backup_rota8_'+obterData()+'.json';a.click();if(window._r8SaudeRegistrarBackup)window._r8SaudeRegistrarBackup('manualGeral');};
