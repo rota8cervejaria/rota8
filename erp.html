@@ -28,7 +28,7 @@
     // aparelhos (link, app, qualquer celular/tablet), assim que tiverem
     // internet — sem nenhuma ação do usuário.
     // ══════════════════════════════════════════════════════════════════
-    window.R8_BUILD = '2026-12-29-6';
+    window.R8_BUILD = '2026-12-29-8';
     // Endereço público do sistema (usado nos QR Codes de lote, barril, equipamento e câmara fria). Para trocar de domínio, altere só esta linha.
     window.R8_URL_PUBLICA = 'https://rota8cervejaria.com.br';
     // Data de hoje (AAAA-MM-DD) no horário LOCAL — toISOString() usa UTC e, depois das 21h no Brasil, devolvia amanhã.
@@ -26163,6 +26163,7 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
     window._cliVoltarMenu = function() {
         aba = null; editandoId = null;
         assinantesGrupo = null; assinanteAbertoId = null; assinanteAbertaSituacao = null;
+        editandoAssinanteId = null; editandoAssinanteSituacao = null;
         window._renderClientes();
     };
     window._renderClientes = function() {
@@ -26174,7 +26175,7 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
         if (aba === 'ASSINANTE') return carregarAssinantes(inner);
         pintarCadastro(inner);
     };
-    window._cliTab = function(t) { aba = (t === 'TAP' ? 'PDV' : t); editandoId = null; if (aba === 'ASSINANTE') { assinantesGrupo = null; assinanteAbertoId = null; assinanteAbertaSituacao = null; } window._renderClientes(); };
+    window._cliTab = function(t) { aba = (t === 'TAP' ? 'PDV' : t); editandoId = null; editandoAssinanteId = null; editandoAssinanteSituacao = null; if (aba === 'ASSINANTE') { assinantesGrupo = null; assinanteAbertoId = null; assinanteAbertaSituacao = null; } window._renderClientes(); };
 
     // ── ASSINANTES: fila de pagamento (Firebase) + ativos (ERP) ──
     function carregarAssinantes(box) {
@@ -26665,6 +26666,11 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
     var assinantesGrupo = null;         // null | 'semestral' | 'anual'
     var assinanteAbertoId = null;       // id do card completo aberto
     var assinanteAbertaSituacao = null; // aguardando|expirados|ativos|inativos|legados
+    // Itens 25+30 (29/12/2026): busca em PDV/plano e edição do card.
+    var buscaPdv = '';
+    var buscaAssinantes = '';
+    var editandoAssinanteId = null;
+    var editandoAssinanteSituacao = null;
     function dataBRcurta(v) {
         var s = String(v || '');
         var m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
@@ -26734,11 +26740,13 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
     window._r8AssinantesGrupo = function(g) {
         assinantesGrupo = (g === 'semestral' || g === 'anual') ? g : null;
         assinanteAbertoId = null; assinanteAbertaSituacao = null;
+        editandoAssinanteId = null; editandoAssinanteSituacao = null;
         window._renderClientes();
     };
     window._r8AssinanteAbrir = function(id, situacao) {
         assinanteAbertoId = id || null;
         assinanteAbertaSituacao = situacao || null;
+        editandoAssinanteId = null; editandoAssinanteSituacao = null;
         window._renderClientes();
     };
     window._r8AssinantePlano = planoAssinanteInfo;
@@ -26897,6 +26905,231 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
         }
         return h + '</div>';
     }
+
+    // ── Itens 25+30 (29/12/2026): pendências, busca, WhatsApp, Editar ──
+    function normalizarBusca(v) {
+        return String(v == null ? '' : v).toLowerCase()
+            .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    }
+    function clienteCombinaBusca(c, termo) {
+        var t = normalizarBusca(termo).trim();
+        if (!t) return true;
+        var digitos = t.replace(/\D/g, '');
+        if (normalizarBusca(c.nome).indexOf(t) !== -1) return true;
+        if (digitos && String(c.documento || c.cpf || '').replace(/\D/g, '').indexOf(digitos) !== -1) return true;
+        if (digitos && String(c.celular || '').replace(/\D/g, '').indexOf(digitos) !== -1) return true;
+        return false;
+    }
+    function campoBuscaHtml(id, valor, tipo, placeholder) {
+        return '<input id="' + id + '" type="search" value="' + esc(valor) + '" placeholder="' + esc(placeholder) + '"'
+            + ' oninput="window._r8BuscaClientes(\'' + tipo + '\', this.value)"'
+            + ' style="width:100%;box-sizing:border-box;padding:11px 12px;margin-bottom:10px;border:2px solid #e7d9ae;border-radius:10px;font-size:14px;background:#fff;color:#2c1810">';
+    }
+    window._r8BuscaClientes = function(tipo, valor) {
+        if (tipo === 'pdv') buscaPdv = String(valor || ''); else buscaAssinantes = String(valor || '');
+        window._renderClientes();
+        // Re-render não pode roubar o foco de quem está digitando.
+        var el = document.getElementById(tipo === 'pdv' ? 'buscaPdv' : 'buscaAssinantes');
+        if (el) {
+            el.focus();
+            try { el.setSelectionRange(el.value.length, el.value.length); } catch (e) { if (window.R8 && R8.log) R8.log.erro('busca-clientes:foco', e); }
+        }
+    };
+    // Fila de pendências do Clube: atrasados, pago aguardando envio e
+    // aguardando PIX (vencendo primeiro). Só leitura; clique abre o card.
+    function pendenciasClube(ativos, aguardando, legados) {
+        var itens = [];
+        (ativos || []).forEach(function(c) {
+            var atual = clubeParcelaAtual(c);
+            if (!atual) return;
+            if (clubeAtrasada(atual))
+                itens.push({ c: c, situacao: 'ativos', tipo: 'atrasado', ordem: 0,
+                    rotulo: 'Mês ' + atual.n + ' atrasado', cor: '#b91c1c', bg: '#fee2e2',
+                    detalhe: brl(atual.valorTotal) + ' · venceu ' + dataBRcurta(atual.vencimento),
+                    quando: Date.parse(atual.vencimento) || 0 });
+            else if (atual.status === 'confirmado')
+                itens.push({ c: c, situacao: 'ativos', tipo: 'envio', ordem: 1,
+                    rotulo: 'Mês ' + atual.n + ' · aguardando envio', cor: '#1d4ed8', bg: '#dbeafe',
+                    detalhe: 'remessa ' + clubeTextoRemessa(),
+                    quando: Date.parse(atual.vencimento) || 0 });
+        });
+        (aguardando || []).forEach(function(c) {
+            var prazo = prazoPixMs(c);
+            var vencendo = prazo !== null && prazo - Date.now() <= 24 * 3600000;
+            itens.push({ c: c, situacao: 'aguardando', tipo: 'pix', ordem: vencendo ? 0 : 2,
+                rotulo: vencendo ? 'PIX vencendo' : 'Aguardando PIX', cor: '#92400e', bg: '#fef3c7',
+                detalhe: textoPrazoRestantePix(c) || 'aguardando pagamento',
+                quando: prazo || 0 });
+        });
+        (legados || []).forEach(function(p) {
+            itens.push({ c: p, situacao: 'legados', tipo: 'pix', ordem: 2,
+                rotulo: 'Aguardando PIX (legado)', cor: '#92400e', bg: '#fef3c7',
+                detalhe: 'pedido aguardando aprovação', quando: 0 });
+        });
+        return itens.sort(function(a, b) {
+            return a.ordem - b.ordem || a.quando - b.quando
+                || String(a.c.nome || '').localeCompare(String(b.c.nome || ''));
+        });
+    }
+    window._r8PendenciaAbrir = function(id, situacaoPlano) {
+        var partes = String(situacaoPlano || '').split('|');
+        var situacao = partes[0], plano = partes[1];
+        assinantesGrupo = (plano === 'anual' ? 'anual' : 'semestral');
+        assinanteAbertoId = id || null;
+        assinanteAbertaSituacao = situacao || null;
+        editandoAssinanteId = null; editandoAssinanteSituacao = null;
+        window._renderClientes();
+    };
+    function faixaPendenciasHtml(itens) {
+        if (!itens.length) return '';
+        var nAtraso = itens.filter(function(i) { return i.tipo === 'atrasado'; }).length;
+        var nEnvio = itens.filter(function(i) { return i.tipo === 'envio'; }).length;
+        var nPix = itens.filter(function(i) { return i.tipo === 'pix'; }).length;
+        var resumo = [nAtraso ? nAtraso + ' atrasado(s)' : '', nEnvio ? nEnvio + ' aguardando envio' : '',
+            nPix ? nPix + ' aguardando PIX' : ''].filter(Boolean).join(' · ');
+        return '<div style="background:#fff7e0;border:2px solid #c49a2b;border-radius:16px;padding:12px 14px;margin-bottom:12px;box-shadow:0 2px 8px rgba(44,24,16,.10)">'
+            + '<div style="font-weight:800;font-size:14px;color:#2c1810"><i class="fas fa-bell" style="color:#b91c1c"></i> Pendências do Clube (' + itens.length + ')</div>'
+            + '<div style="font-size:12px;color:#5f6f84;margin:2px 0 8px">' + esc(resumo) + ' — toque para abrir o card</div>'
+            + itens.map(function(i) {
+                var id = i.situacao === 'legados' ? i.c._id : i.c.id;
+                return '<button data-r8-fn="_r8PendenciaAbrir" data-r8-arg="' + esc(id) + '" data-r8-arg2="' + i.situacao + '|' + planoAssinanteInfo(i.c).plano + '"'
+                    + ' style="display:block;width:100%;text-align:left;background:#fff;border:1px solid #e7d9ae;border-radius:10px;padding:9px 11px;margin-bottom:6px;cursor:pointer">'
+                    + '<span style="display:block;font-weight:800;font-size:13px;color:#2c1810;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(valorOuTraco(i.c.nome)) + '</span>'
+                    + '<span style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;align-items:center">'
+                    + badgeAssinante(i.rotulo, i.bg, i.cor)
+                    + '<span style="font-size:12px;color:#5f6f84">' + esc(i.detalhe) + '</span></span></button>';
+            }).join('')
+            + '</div>';
+    }
+    // WhatsApp do card (item 30): mensagem pronta conforme a situação.
+    function linkWhatsAppAssinante(c, situacao) {
+        var digitos = String(c.celular || '').replace(/\D/g, '');
+        if (digitos.length < 10) return '';
+        if (digitos.indexOf('55') !== 0) digitos = '55' + digitos;
+        var primeiro = String(c.nome || '').trim().split(/\s+/)[0] || '';
+        var msg = 'Olá' + (primeiro ? ', ' + primeiro : '') + '! Aqui é da Rota 8 Cervejaria, do Clube do Assinante. ';
+        if (situacao === 'aguardando' || situacao === 'legados' || situacao === 'expirados') {
+            var hoje = (c.valorHoje !== undefined && c.valorHoje !== null) ? c.valorHoje : c.total;
+            msg += 'Sua reserva do plano ' + (planoAssinanteInfo(c).plano === 'anual' ? 'Anual' : 'Semestral')
+                + (hoje ? ' (' + brl(hoje) + ')' : '') + ' está aguardando o pagamento via PIX'
+                + (situacao === 'aguardando' && textoPrazoRestantePix(c) ? ' — ' + textoPrazoRestantePix(c).toLowerCase() : '')
+                + '. Qualquer dúvida, me chama por aqui.';
+        } else {
+            var atual = situacao === 'ativos' ? clubeParcelaAtual(c) : null;
+            if (atual && atual.status === 'confirmado')
+                msg += 'Pagamento do mês ' + atual.n + ' confirmado — sua remessa (' + clubeTextoRemessa() + ') está sendo preparada.';
+            else if (atual)
+                msg += 'Passando para lembrar do mês ' + atual.n + ' do seu plano: ' + brl(atual.valorTotal)
+                    + ', vencimento em ' + dataBRcurta(atual.vencimento)
+                    + (clubeAtrasada(atual) ? ' (em atraso)' : '') + '. Qualquer dúvida, me chama por aqui.';
+            else
+                msg += 'Seu ciclo do Clube foi concluído. Obrigado por fazer parte! Quer renovar para o próximo ciclo?';
+        }
+        return 'https://wa.me/' + digitos + '?text=' + encodeURIComponent(msg);
+    }
+    function botaoWhatsAppAssinante(c, situacao) {
+        var link = linkWhatsAppAssinante(c, situacao);
+        if (!link) return '';
+        return '<a href="' + esc(link) + '" target="_blank" rel="noopener"'
+            + ' style="padding:9px 14px;background:#16a34a;color:#fff;border-radius:8px;font-size:12px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;gap:6px">'
+            + '<i class="fab fa-whatsapp"></i> WhatsApp</a>';
+    }
+    // Editar assinante (item 30): só Admin, com Auditoria. Corrige
+    // cadastro/endereço/frete sem excluir e recadastrar; frete novo
+    // vale para os meses ainda aguardando pagamento do ciclo atual.
+    function assinantePorSituacao(id, situacao) {
+        return todos().find(function(x) {
+            if (x.id !== id) return false;
+            if (situacao === 'aguardando') return aguardandoPix(x);
+            if (situacao === 'expirados') return expiradoPix(x);
+            if (situacao === 'ativos') return assinanteAtivo(x);
+            if (situacao === 'inativos') return x.tipo === 'ASSINANTE' && x.ativo === false;
+            return x.tipo === 'ASSINANTE';
+        }) || null;
+    }
+    window._r8EditarAssinante = function(id, situacao) {
+        if (!window._r8ExigirAdmin('Editar assinantes é restrito a Administradores.')) return;
+        editandoAssinanteId = id; editandoAssinanteSituacao = situacao || null;
+        window._renderClientes();
+    };
+    window._r8CancelarEditarAssinante = function() {
+        editandoAssinanteId = null; editandoAssinanteSituacao = null;
+        window._renderClientes();
+    };
+    function formularioAssinante(c) {
+        var v = function(k) { return esc(c[k] || ''); };
+        var frete = clubeFrete(c);
+        return '<div class="cli-form">'
+            + '<h3 class="cli-titulo"><i class="fas fa-user-pen"></i> EDITAR ASSINANTE</h3>'
+            + '<div class="cli-secao"><i class="fas fa-user"></i> Dados</div>'
+            + '<div class="cli-campo cli-full"><input id="cli_nome" type="text" placeholder="Nome completo *" value="' + v('nome') + '"></div>'
+            + '<div class="cli-grid">'
+            +   '<div class="cli-campo"><input id="cli_documento" type="text" placeholder="CPF/CNPJ" inputmode="numeric" value="' + v('documento') + '"></div>'
+            +   '<div class="cli-campo"><input id="cli_celular" type="text" placeholder="Celular/WhatsApp" inputmode="tel" value="' + v('celular') + '"></div>'
+            + '</div>'
+            + '<div class="cli-secao"><i class="fas fa-location-dot"></i> Endereço</div>'
+            + '<div class="cli-grid">'
+            +   '<div class="cli-campo"><input id="cli_cep" type="text" placeholder="CEP" inputmode="numeric" value="' + v('cep') + '"></div>'
+            +   '<div class="cli-campo"><input id="cli_cidade" type="text" placeholder="Cidade / UF" value="' + v('cidade') + '"></div>'
+            + '</div>'
+            + '<div class="cli-campo cli-full"><input id="cli_rua" type="text" placeholder="Rua / Avenida" value="' + v('rua') + '"></div>'
+            + '<div class="cli-grid">'
+            +   '<div class="cli-campo"><input id="cli_numero" type="text" placeholder="Número" inputmode="numeric" value="' + v('numero') + '"></div>'
+            +   '<div class="cli-campo"><input id="cli_bairro" type="text" placeholder="Bairro" value="' + v('bairro') + '"></div>'
+            + '</div>'
+            + '<div class="cli-secao"><i class="fas fa-truck"></i> Frete por remessa (R$)</div>'
+            + '<div class="cli-campo cli-full"><input id="cli_freteAssinante" type="text" inputmode="decimal" placeholder="Frete por remessa" value="' + esc(frete ? String(frete).replace('.', ',') : '') + '"></div>'
+            + '<div style="font-size:12px;color:#5f6f84;margin:2px 0 8px">Frete novo vale para os meses ainda aguardando pagamento; mês pago/enviado não muda.</div>'
+            + '<div class="cli-secao"><i class="fas fa-note-sticky"></i> Observações</div>'
+            + '<div class="cli-campo cli-full"><input id="cli_observacoes" type="text" placeholder="Observações" value="' + v('observacoes') + '"></div>'
+            + '<button type="button" class="cli-btn cli-btn-principal" onclick="window._r8SalvarAssinante()"><i class="fas fa-check"></i> Salvar assinante</button>'
+            + '<button type="button" class="cli-cancelar" onclick="window._r8CancelarEditarAssinante()">Cancelar</button>'
+            + '</div>';
+    }
+    window._r8SalvarAssinante = function() {
+        if (!window._r8ExigirAdmin('Editar assinantes é restrito a Administradores.')) return;
+        var c = assinantePorSituacao(editandoAssinanteId, editandoAssinanteSituacao);
+        if (!c) { R8.toast.aviso('Assinante não encontrado.'); return; }
+        var v = {};
+        CAMPOS.forEach(function(f) { v[f[0]] = ((document.getElementById('cli_' + f[0]) || {}).value || '').trim(); });
+        if (!v.nome) { R8.toast.aviso('Informe o nome do assinante.'); return; }
+        var freteTxt = ((document.getElementById('cli_freteAssinante') || {}).value || '').trim();
+        var freteNovo = freteTxt === '' ? null
+            : Number(freteTxt.replace(/[^0-9,.-]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'));
+        if (freteNovo !== null && !(freteNovo >= 0)) { R8.toast.aviso('Frete inválido.'); return; }
+        var alterados = [];
+        CAMPOS.forEach(function(f) {
+            if (String(c[f[0]] || '') !== v[f[0]]) { alterados.push(f[0]); c[f[0]] = v[f[0]]; }
+        });
+        var mesesFrete = 0;
+        if (freteNovo !== null && freteNovo !== clubeFrete(c)) {
+            alterados.push('frete');
+            c.freteFixoValor = freteNovo;
+            if (c.cicloClube && Array.isArray(c.cicloClube.parcelas)) {
+                c.cicloClube.fretePorRemessa = freteNovo;
+                c.cicloClube.parcelas.forEach(function(p) {
+                    if (p.status === 'aguardando' && !p.fretePrePago) {
+                        p.frete = freteNovo;
+                        p.valorTotal = (Number(p.valorParcela) || 0) + freteNovo;
+                        mesesFrete++;
+                    }
+                });
+            }
+        }
+        dadosERP.clientes = todos();
+        if (typeof registrarAuditoria === 'function')
+            registrarAuditoria('Clientes', 'editar_assinante',
+                'ASSINANTE — ' + (c.nome || '') + ' (' + c.id + ') · campos: '
+                + (alterados.length ? alterados.join(', ') : 'nenhum')
+                + (mesesFrete ? ' · frete novo em ' + mesesFrete + ' mês(es) aguardando' : ''));
+        salvarTudo();
+        R8.toast.ok('Assinante salvo.');
+        assinanteAbertoId = c.id; assinanteAbertaSituacao = editandoAssinanteSituacao;
+        assinantesGrupo = planoAssinanteInfo(c).plano;
+        editandoAssinanteId = null; editandoAssinanteSituacao = null;
+        window._renderClientes();
+    };
+
     function cardAssinante(c, situacao, ehAdmin) {
         var info = planoAssinanteInfo(c);
         var badgeSit = situacao === 'aguardando' ? badgeAssinante('Aguardando PIX', '#fef3c7', '#92400e')
@@ -26936,6 +27169,8 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
             + '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">'
             + ((situacao === 'aguardando' || situacao === 'expirados') && ehAdmin
                 ? '<button data-r8-fn="_r8ConfirmarPagamentoAssinante" data-r8-arg="' + esc(c.id) + '" style="flex:1;min-width:160px;padding:9px;background:#15803d;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">Confirmar pagamento</button>' : '')
+            + botaoWhatsAppAssinante(c, situacao)
+            + (ehAdmin ? '<button data-r8-fn="_r8EditarAssinante" data-r8-arg="' + esc(c.id) + '" data-r8-arg2="' + situacao + '" style="padding:9px 14px;background:#2c1810;color:#f0c674;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer"><i class="fas fa-user-pen"></i> Editar</button>' : '')
             + '<button data-r8-fn="_r8PdfAssinante" data-r8-arg="' + esc(c.id) + '" data-r8-arg2="' + situacao + '" style="padding:9px 14px;background:#4f46e5;color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer"><i class="fas fa-file-pdf"></i> PDF</button>'
             + '<button data-r8-fn="_cliExcluir" data-r8-arg="' + esc(c.id) + '" data-r8-arg2="' + situacao + '" style="padding:9px 12px;background:#fff;color:#b91c1c;border:1px solid #fecaca;border-radius:8px;font-size:12px;cursor:pointer">Excluir</button>'
             + '</div></div>';
@@ -26955,7 +27190,8 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
             + '</div>'
             + mesesPrevistosAssinante(p, info)
             + historicoAssinante(p)
-            + '<div style="display:flex;gap:8px;margin-top:12px">'
+            + '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">'
+            + botaoWhatsAppAssinante(p, 'legados')
             + '<button data-r8-fn="_r8AprovarAssinante" data-r8-arg="' + esc(p._id) + '" style="flex:1;padding:9px;background:#15803d;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">Pagamento confirmado: aprovar</button>'
             + '<button data-r8-fn="_r8RejeitarAssinante" data-r8-arg="' + esc(p._id) + '" style="flex:1;padding:9px;background:#fff;color:#b91c1c;border:1px solid #fecaca;border-radius:8px;font-weight:700;cursor:pointer">Rejeitar</button>'
             + '</div></div>';
@@ -27037,7 +27273,11 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
                 }
             });
         }
-        if (abertoLegado) {
+        var editandoAss = editandoAssinanteId
+            ? assinantePorSituacao(editandoAssinanteId, editandoAssinanteSituacao) : null;
+        if (editandoAss) {
+            h += formularioAssinante(editandoAss);
+        } else if (abertoLegado) {
             h += btnVoltarLista + cardLegadoAssinante(abertoLegado);
         } else if (aberto) {
             h += btnVoltarLista + cardAssinante(aberto, situacaoAberta, ehAdmin);
@@ -27045,10 +27285,15 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
             var g = planos[assinantesGrupo];
             var ehAnual = assinantesGrupo === 'anual';
             h += btnVoltarMenu
-                + '<div style="font-weight:800;font-size:16px;color:#2c1810;margin-bottom:2px">'
+                + '<div style="font-weight:800;font-size:16px;color:#2c1810;margin-bottom:8px">'
                 + (ehAnual ? 'Plano Anual — 12 meses' : 'Plano Semestral — 6 meses') + '</div>'
-                + '';
-            if (!totalPlano(g)) h += '<p style="color:#7a6a5a;font-size:13px">Nenhum assinante neste plano.</p>';
+                + campoBuscaHtml('buscaAssinantes', buscaAssinantes, 'assinantes', 'Buscar por nome, CPF ou celular…');
+            if (buscaAssinantes.trim()) {
+                ['aguardando', 'expirados', 'ativos', 'inativos', 'legados'].forEach(function(s) {
+                    g[s] = g[s].filter(function(c) { return clienteCombinaBusca(c, buscaAssinantes); });
+                });
+                if (!totalPlano(g)) h += '<p style="color:#7a6a5a;font-size:13px">Nenhum assinante encontrado para “' + esc(buscaAssinantes.trim()) + '”.</p>';
+            } else if (!totalPlano(g)) h += '<p style="color:#7a6a5a;font-size:13px">Nenhum assinante neste plano.</p>';
             h += secao('Aguardando PIX (' + (g.aguardando.length + g.legados.length) + ')', '#d97706',
                 g.aguardando.map(function(c) {
                     return linhaEnxuta(c.id, 'aguardando', c.nome, c.documento || c.cpf,
@@ -27074,7 +27319,9 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
                         badgeAssinante('Inativo', '#f3f4f6', '#6b7280') + badgeFormaAssinante(c));
                 }).join(''));
         } else {
-            // Tela inicial: SOMENTE os dois cards menu grandes.
+            // Tela inicial: faixa de pendências (só se houver) + os
+            // dois cards menu grandes, como Joacir definiu.
+            h += faixaPendenciasHtml(pendenciasClube(ativos, aguardando, legados));
             h += '<div style="display:flex;gap:10px;flex-wrap:wrap">'
                 + cardMenuGrande('semestral', 'Plano Semestral', 6, '#8a6414')
                 + cardMenuGrande('anual', 'Plano Anual', 12, '#7c3aed')
@@ -27156,9 +27403,12 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
     // ── PDV (inclui TAP): cadastro manual ──
     function pintarCadastro(box) {
         if (editandoId !== null) return pintarFormulario(box);
-        var lista = todos().filter(function(c) { return c.tipo === 'PDV' || c.tipo === 'TAP'; });
-        var h = '<button onclick="window._cliNovo()" style="width:100%;padding:10px;background:#c49a2b;color:#1a0f08;border:none;border-radius:10px;font-weight:800;cursor:pointer;margin-bottom:12px">+ Novo cliente PDV</button>';
-        if (!lista.length) h += '<p style="color:#7a6a5a;font-size:13px;text-align:center">Nenhum cliente PDV cadastrado.</p>';
+        var listaTodos = todos().filter(function(c) { return c.tipo === 'PDV' || c.tipo === 'TAP'; });
+        var lista = listaTodos.filter(function(c) { return clienteCombinaBusca(c, buscaPdv); });
+        var h = '<button onclick="window._cliNovo()" style="width:100%;padding:10px;background:#c49a2b;color:#1a0f08;border:none;border-radius:10px;font-weight:800;cursor:pointer;margin-bottom:12px">+ Novo cliente PDV</button>'
+            + campoBuscaHtml('buscaPdv', buscaPdv, 'pdv', 'Buscar por nome, CPF/CNPJ ou celular…');
+        if (!listaTodos.length) h += '<p style="color:#7a6a5a;font-size:13px;text-align:center">Nenhum cliente PDV cadastrado.</p>';
+        else if (!lista.length) h += '<p style="color:#7a6a5a;font-size:13px;text-align:center">Nenhum cliente encontrado para “' + esc(buscaPdv.trim()) + '”.</p>';
         h += lista.map(function(c) {
             var inativo = c.ativo === false;
             return '<div style="background:#fff;border:2px solid #c49a2b;border-radius:12px;padding:12px;margin-bottom:8px;' + (inativo ? 'opacity:.55' : '') + '">'
