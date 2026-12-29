@@ -28,7 +28,7 @@
     // aparelhos (link, app, qualquer celular/tablet), assim que tiverem
     // internet — sem nenhuma ação do usuário.
     // ══════════════════════════════════════════════════════════════════
-    window.R8_BUILD = '2026-12-29-4';
+    window.R8_BUILD = '2026-12-29-5';
     // Endereço público do sistema (usado nos QR Codes de lote, barril, equipamento e câmara fria). Para trocar de domínio, altere só esta linha.
     window.R8_URL_PUBLICA = 'https://rota8cervejaria.com.br';
     // Data de hoje (AAAA-MM-DD) no horário LOCAL — toISOString() usa UTC e, depois das 21h no Brasil, devolvia amanhã.
@@ -6670,6 +6670,16 @@ window._r8FormatoDestino = function(v) {
 window._r8LocalizacaoEnvase = function(tipo) {
     return { 'Lata': 'Envase Latas', 'Garrafa': 'Envase Garrafas', 'Growler PET': 'Envase Growler' }[tipo] || null;
 };
+// Saldo de Latas 473 ml em UNIDADES (Joacir, 29/12/2026): o card
+// "Latas 473 ml" e a baixa da remessa trabalham em nº de latas.
+// latasQtd e o saldo autoritativo; registro legado sem latasQtd
+// deriva das latas envasadas (camaraFria do registro Lata = litros
+// envasados, NAO os litros do barril na Camara Fria).
+window._r8SaldoLatas473 = function(p) {
+    if (!p || (p.tipoEmbalagem || '') !== 'Lata') return 0;
+    if (typeof p.latasQtd === 'number' && isFinite(p.latasQtd)) return Math.max(0, Math.floor(p.latasQtd));
+    return Math.floor(((parseFloat(p.camaraFria) || 0) + 1e-9) / 0.473);
+};
 window._r8EhEnvaseNaoBarril = function(p) {
     return ['Lata', 'Garrafa', 'Growler PET'].indexOf(p.tipoEmbalagem || '') > -1;
 };
@@ -6701,7 +6711,7 @@ window._r8LoteAuto = function(loteOrig) {
 window._renderEnvasadoPA = function() {
     var el = document.getElementById('envasadoPA');
     if (!el) return;
-    var regs = (dadosERP.produtosAcabados || []).filter(function(p) { return window._r8EhEnvaseNaoBarril(p) && (p.camaraFria || 0) > 0; });
+    var regs = (dadosERP.produtosAcabados || []).filter(function(p) { return window._r8EhEnvaseNaoBarril(p) && ((p.camaraFria || 0) > 0 || window._r8SaldoLatas473(p) > 0); });
     var linhas = [
         { rot: 'Latas 473 ml', ml: 473, f: function(p) { return p.tipoEmbalagem === 'Lata'; } },
         { rot: 'Garrafas 750 ml', ml: 750, f: function(p) { return p.tipoEmbalagem === 'Garrafa' && window._r8MlEnvase(p) === 750; } },
@@ -6713,7 +6723,9 @@ window._renderEnvasadoPA = function() {
     var linhasHtml = linhas.map(function(ln) {
         var rs = regs.filter(ln.f);
         var L = rs.reduce(function(a, p) { return a + (p.camaraFria || 0); }, 0);
-        var U = Math.round(L * 1000 / ln.ml);
+        var U = ln.ml === 473
+            ? rs.reduce(function(a, p) { return a + window._r8SaldoLatas473(p); }, 0)
+            : Math.round(L * 1000 / ln.ml);
         totU += U; totL += L;
         return '<div style="display:flex;justify-content:space-between;padding:9px 0;border-top:1px solid #f1f5f9;font-size:13px">'
             + '<span style="color:#1e293b;font-weight:600">' + ln.rot + '</span>'
@@ -13947,7 +13959,7 @@ window._htmlSaldoCardsPA = function() {
         if (window._r8EhEnvaseNaoBarril(p)) {
             var ml = window._r8MlEnvase(p);
             var u = Math.round(L * 1000 / ml);
-            if (p.tipoEmbalagem === 'Lata') it.latas += u;
+            if (p.tipoEmbalagem === 'Lata') it.latas += window._r8SaldoLatas473(p);
             else if (p.tipoEmbalagem === 'Garrafa') { if (ml === 500) it.g500 += u; else it.g750 += u; }
             else if (p.tipoEmbalagem === 'Growler PET') { if (ml === 1000) it.gr1000 += u; else it.gr500 += u; }
         } else {
@@ -13994,12 +14006,12 @@ window._htmlSaldoCardsPA = function() {
 
 window._r8EhLata = function(p) { return (p.tipoEmbalagem || '') === 'Lata' && !p.embalagemCodigo; };
 window._htmlEnvaseLatas = function() {
-    var latas = (dadosERP.produtosAcabados || []).filter(function(p) { return window._r8EhLata(p) && (p.camaraFria || 0) > 0; });
+    var latas = (dadosERP.produtosAcabados || []).filter(function(p) { return window._r8EhLata(p) && window._r8SaldoLatas473(p) > 0; });
     if (!latas.length) return '';
     var h = '<div style="margin-top:14px;background:#fff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden">'
         + '<div style="padding:12px 16px;background:#eff6ff;font-weight:700;color:#1d4ed8;font-size:13px">Envase Latas (estoque para Assinantes e PDV)</div>';
     latas.forEach(function(p) {
-        var n = Math.floor((p.camaraFria || 0) / 0.473);
+        var n = window._r8SaldoLatas473(p);
         h += '<div style="padding:10px 16px;border-top:1px solid #f1f5f9;display:flex;justify-content:space-between;gap:10px">'
             + '<div><div style="font-size:14px;font-weight:600;color:#1e293b">' + R8.esc(p.estilo || p.lote) + '</div>'
             + '<div style="font-size:12px;color:#64748b">Lote ' + R8.esc(p.lote) + '</div></div>'
@@ -14057,7 +14069,9 @@ function _htmlMovimentacoesResumo(categoria) {
         var cor = m.tipo === 'entrada' ? '#059669' : '#dc2626';
         var sinal = m.tipo === 'entrada' ? '+' : '−';
         var nome = m.descricao || m.produto || '—';
-        var qtdTxt = sinal + Math.abs(m.quantidade||0).toFixed(2) + ' ' + (m.unidade || (m.produto ? 'L' : ''));
+        var qtdTxt = m.unidade === 'un'
+            ? sinal + Math.abs(m.quantidade||0) + ' un' + (m.volumeLitros ? ' (' + Number(m.volumeLitros).toFixed(3).replace('.', ',') + ' L)' : '')
+            : sinal + Math.abs(m.quantidade||0).toFixed(2) + ' ' + (m.unidade || (m.produto ? 'L' : ''));
         var dataTxt = m.data || '';
         try { var d = new Date(m.data); if(!isNaN(d)) dataTxt = d.toLocaleString('pt-BR', {day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'}); } catch(e){}
         return '<div style="padding:9px 12px;border-bottom:1px solid #f1f5f9;font-size:12px">'
@@ -14356,8 +14370,11 @@ window._sincronizarProdutosAcabadosDeFichas = function() {
         var grupos = {};
         envs.forEach(function(e) {
             var chave = e.embalagemCodigo || (e.tipo || 'Barril');
-            if (!grupos[chave]) grupos[chave] = { total: 0, tipo: e.tipo || 'Barril', embalagemCodigo: e.embalagemCodigo || '', embalagemDescricao: e.embalagemDescricao || '', ultimaData: '' };
+            if (!grupos[chave]) grupos[chave] = { total: 0, unidades: 0, tipo: e.tipo || 'Barril', embalagemCodigo: e.embalagemCodigo || '', embalagemDescricao: e.embalagemDescricao || '', ultimaData: '' };
             grupos[chave].total += (parseFloat(e.volume || e.volumeTotal) || 0);
+            if ((e.tipo || '') === 'Lata')
+                grupos[chave].unidades += Number(e.unidades) > 0 ? Number(e.unidades)
+                    : Math.round((parseFloat(e.volume || e.volumeTotal) || 0) / 0.473);
             if (e.data) grupos[chave].ultimaData = e.data;
         });
 
@@ -14375,7 +14392,9 @@ window._sincronizarProdutosAcabadosDeFichas = function() {
                     dataEnvase: g.ultimaData || f.dataProducao || '',
                     quantidade: totalVol, localizacao: (window._r8LocalizacaoEnvase(g.tipo) || 'Câmara Fria'),
                     status: totalVol === 0 ? 'Esgotado' : (totalVol < 10 ? 'Baixo' : 'Disponível'),
-                    pdv: 0, camaraFria: totalVol, taps: 0
+                    pdv: 0, camaraFria: totalVol, taps: 0,
+                    latasQtd: g.tipo === 'Lata' ? g.unidades : 0,
+                    volumeUnitarioMl: g.tipo === 'Lata' ? 473 : 0
                 });
                 dadosERP.movimentacoesEstoque.push({
                     id: Date.now() + '_envase_' + f.lote + '_' + chaveEmb + '_' + Math.random().toString(36).slice(2,6),
@@ -14386,8 +14405,12 @@ window._sincronizarProdutosAcabadosDeFichas = function() {
                 });
             } else {
                 var diff = totalVol - (existente.quantidade || 0);
+                if (g.tipo === 'Lata' && typeof existente.latasQtd !== 'number')
+                    existente.latasQtd = window._r8SaldoLatas473(existente);
                 if (Math.abs(diff) > 0.01) {
                     var camaraAntes = existente.camaraFria || 0;
+                    if (g.tipo === 'Lata')
+                        existente.latasQtd = Math.max(0, window._r8SaldoLatas473(existente) + Math.round(diff / 0.473));
                     existente.quantidade = totalVol;
                     existente.camaraFria = parseFloat((camaraAntes + diff).toFixed(2));
                     existente.status = existente.camaraFria <= 0 ? 'Esgotado' : (existente.camaraFria < 10 ? 'Baixo' : 'Disponível');
@@ -14757,7 +14780,14 @@ function darBaixaEstoque(loteChave, qtd, tipo, destino) {
         : dadosERP.produtosAcabados.find(function(p){ return p.lote === lote; });
     if (!prod) { R8.toast.erro('Lote/embalagem "' + lote + '" não encontrado.'); return false; }
     var saldoAntes = prod.camaraFria || 0;
-    if (saldoAntes < qtd) {
+    var ehLata473 = (prod.tipoEmbalagem || '') === 'Lata' && !prod.embalagemCodigo;
+    var unidades = ehLata473 ? Math.round(qtd / 0.473) : 0;
+    var saldoUnAntes = ehLata473 ? window._r8SaldoLatas473(prod) : 0;
+    if (ehLata473 && (unidades < 1 || saldoUnAntes < unidades)) {
+        R8.toast.erro('Sem saldo de Latas 473 ml do estilo ' + (prod.estilo || lote) + ' (lote ' + lote + '): ' + saldoUnAntes + ' un em estoque. Envase as latas antes — nada foi baixado.');
+        return false;
+    }
+    if (!ehLata473 && saldoAntes < qtd) {
         R8.toast.erro('Estoque insuficiente na Câmara Fria. Disponível: ' + saldoAntes.toFixed(1) + 'L | Solicitado: ' + qtd + 'L');
         return false;
     }
@@ -14767,6 +14797,9 @@ function darBaixaEstoque(loteChave, qtd, tipo, destino) {
     } else if (tipo === 'TAP') {
         prod.taps = parseFloat(((prod.taps || 0) + qtd).toFixed(2));
     }
+    if (ehLata473) prod.latasQtd = saldoUnAntes - unidades; // baixa em UNIDADES no card Latas 473 ml
+    // Volume envasado do registro Lata acompanha as unidades (espelho);
+    // os litros do barril na Camara Fria nao sao tocados.
     prod.camaraFria = Math.max(0, parseFloat((saldoAntes - qtd).toFixed(3))); // 3 casas: lata = 0,473 L exato
 
     if (prod.camaraFria === 0)     prod.status = 'Esgotado';
@@ -14774,7 +14807,16 @@ function darBaixaEstoque(loteChave, qtd, tipo, destino) {
     else                           prod.status = 'Disponível';
 
     if (!dadosERP.movimentacoesEstoque) dadosERP.movimentacoesEstoque = [];
-    dadosERP.movimentacoesEstoque.push({
+    dadosERP.movimentacoesEstoque.push(ehLata473 ? {
+        id: Date.now() + '_' + tipo + '_' + lote,
+        data: obterDataHora(), tipo: 'saida',
+        produto: prod.estilo, quantidade: unidades, unidade: 'un', volumeLitros: parseFloat(qtd.toFixed(3)),
+        origem: tipo === 'ASSINANTE' ? 'Saída — Remessa Clube do Assinante (Latas 473 ml)' : 'Saída — ' + tipo + ' (Latas 473 ml)',
+        lote: lote, tipoEmbalagem: 'Lata', embalagemCodigo: '',
+        destino: destino || tipo,
+        saldoAnterior: saldoUnAntes, saldoAtual: prod.latasQtd,
+        saldoLitrosAnterior: saldoAntes, saldoLitrosAtual: prod.camaraFria
+    } : {
         id: Date.now() + '_' + tipo,
         data: obterDataHora(), tipo: 'saida',
         produto: prod.estilo, quantidade: qtd,
@@ -14786,9 +14828,9 @@ function darBaixaEstoque(loteChave, qtd, tipo, destino) {
     salvarDadosFirebase();
 
     // Alerta se estoque ficou baixo
-    if (prod.camaraFria < 10 && prod.camaraFria > 0) {
+    if (!ehLata473 && prod.camaraFria < 10 && prod.camaraFria > 0) {
         R8.toast.aviso('⚠ Estoque baixo na Câmara Fria — ' + prod.estilo + ' (Lote ' + lote + '): ' + prod.camaraFria.toFixed(1) + 'L restantes', 5000);
-    } else if (prod.camaraFria === 0) {
+    } else if (!ehLata473 && prod.camaraFria === 0) {
         R8.toast.aviso('⚠ Lote ' + lote + ' esgotado na Câmara Fria!', 5000);
     }
     return true;
@@ -26222,15 +26264,16 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
     // ── Baixa da remessa no Estoque · Produto Acabado (Joacir, 29/12/2026) ──
     // Efetivar a remessa BAIXA o estoque: 4 estilos, 1 lata de 473 ml
     // por estilo. Estoque de lata = registro em produtosAcabados com
-    // tipoEmbalagem 'Lata', sem codigo individual, saldo camaraFria em
-    // LITROS; latas disponiveis = piso(camaraFria / 0,473). Cada lata
-    // baixa 0,473 L via darBaixaEstoque (mesma funcao das entregas),
-    // com movimentacao de estoque. Sem saldo/sem os estilos, bloqueia
-    // e nada e baixado nem o mes e consumido.
+    // tipoEmbalagem 'Lata', sem codigo individual. A baixa e em
+    // UNIDADES no card "Latas 473 ml" de cada estilo/lote (ex.:
+    // Italian Grape Ale, lote R8-ITA2026-001: -1 un), com lancamento
+    // de Saida em Movimentacoes (1 un = 0,473 L). NAO baixa os litros
+    // do barril na Camara Fria. Sem latas envasadas (saldo zerado),
+    // bloqueia: envasar primeiro, nada baixado, mes nao consumido.
     function clubeLatasDisponiveis() {
         return (dadosERP.produtosAcabados || []).filter(function(p) {
             return (p.tipoEmbalagem || '') === 'Lata' && !p.embalagemCodigo
-                && Math.floor(((parseFloat(p.camaraFria) || 0) + 1e-9) / 0.473) >= 1;
+                && window._r8SaldoLatas473(p) >= 1;
         }).slice().sort(function(a, b) {
             return String(a.dataEnvase || '').localeCompare(String(b.dataEnvase || ''))
                 || String(a.lote || '').localeCompare(String(b.lote || ''));
@@ -26261,8 +26304,8 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
                 return x.lote === lote && (x.tipoEmbalagem || '') === 'Lata' && !x.embalagemCodigo;
             });
             if (!prod) return { ok: false, erro: 'Lote ' + lote + ' não encontrado no Estoque · Produto Acabado (latas).' };
-            if (Math.floor(((parseFloat(prod.camaraFria) || 0) + 1e-9) / 0.473) < 1)
-                return { ok: false, erro: 'Sem saldo de latas do estilo ' + (prod.estilo || lote) + ' (lote ' + lote + ') no Estoque · Produto Acabado.' };
+            if (window._r8SaldoLatas473(prod) < 1)
+                return { ok: false, erro: 'Sem saldo de Latas 473 ml do estilo ' + (prod.estilo || lote) + ' (lote ' + lote + '): 0 un. Envase as latas antes de registrar o envio — nada foi baixado.' };
             var chaveEstilo = String(prod.estilo || prod.lote).toLowerCase();
             if (vistos[chaveEstilo]) return { ok: false, erro: 'Estilo repetido na remessa: ' + (prod.estilo || lote) + '. São 4 estilos, 1 lata de 473 ml por estilo.' };
             if (ja.indexOf(chaveEstilo) !== -1) return { ok: false, erro: 'O estilo ' + (prod.estilo || lote) + ' já foi baixado neste mês. Escolha outro estilo.' };
@@ -26274,6 +26317,7 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
                 && darBaixaEstoque(produtos[j].lote + '|Lata', 0.473, 'ASSINANTE', c.nome || 'Assinante');
             if (!okBaixa) {
                 baixados.forEach(function(b) {
+                    b.latasQtd = window._r8SaldoLatas473(b) + 1;
                     b.camaraFria = parseFloat(((parseFloat(b.camaraFria) || 0) + 0.473).toFixed(3));
                     clubeStatusProduto(b);
                 });
@@ -26302,16 +26346,20 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
             });
             if (!prod) return;
             var antes = parseFloat(prod.camaraFria) || 0;
+            var unAntes = window._r8SaldoLatas473(prod);
+            prod.latasQtd = unAntes + (Number(b.latas) || 1);
             prod.camaraFria = parseFloat((antes + (Number(b.litros) || 0.473)).toFixed(3));
             clubeStatusProduto(prod);
             if (!dadosERP.movimentacoesEstoque) dadosERP.movimentacoesEstoque = [];
             dadosERP.movimentacoesEstoque.push({
                 id: Date.now() + '_ESTORNO_CLUBE_' + b.lote,
                 data: (typeof obterDataHora === 'function') ? obterDataHora() : new Date().toISOString(),
-                tipo: 'entrada', produto: b.estilo || prod.estilo, quantidade: Number(b.litros) || 0.473,
+                tipo: 'entrada', produto: b.estilo || prod.estilo, quantidade: Number(b.latas) || 1, unidade: 'un',
+                volumeLitros: Number(b.litros) || 0.473,
                 origem: 'ESTORNO_CLUBE', lote: b.lote, tipoEmbalagem: 'Lata', embalagemCodigo: '',
                 destino: 'Estorno da remessa do Clube (mês ' + p.n + ')',
-                saldoAnterior: antes, saldoAtual: prod.camaraFria
+                saldoAnterior: unAntes, saldoAtual: prod.latasQtd,
+                saldoLitrosAnterior: antes, saldoLitrosAtual: prod.camaraFria
             });
             estornadas.push(b);
         });
@@ -26498,7 +26546,7 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
             if (estilosDisp.indexOf(k) === -1) estilosDisp.push(k);
         });
         if (estilosDisp.length < faltam) {
-            R8.toast.aviso('Estoque · Produto Acabado sem latas suficientes: a remessa precisa de ' + faltam + ' estilo(s) de lata 473 ml e há ' + estilosDisp.length + ' estilo(s) com saldo. Envase as latas antes de registrar o envio — nada foi baixado.');
+            R8.toast.aviso('Sem saldo de Latas 473 ml envasadas: a remessa precisa de ' + faltam + ' estilo(s) com lata em estoque e há ' + estilosDisp.length + '. Envase as latas antes de registrar o envio — nada foi baixado e o mês não foi consumido.');
             return;
         }
         // Pre-selecao obvia: primeiros estilos distintos com saldo
@@ -26512,7 +26560,7 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
         var lab = 'display:block;margin-top:12px;font-size:12px;font-weight:700;color:#2c1810';
         var opcoes = function(selChave) {
             return '<option value="">Selecione o estilo...</option>' + disponiveis.map(function(prod) {
-                var n = Math.floor(((parseFloat(prod.camaraFria) || 0) + 1e-9) / 0.473);
+                var n = window._r8SaldoLatas473(prod);
                 var chave = prod.lote + '|Lata';
                 return '<option value="' + esc(chave) + '"' + (chave === selChave ? ' selected' : '') + '>'
                     + esc(prod.estilo || prod.lote) + ' · lote ' + esc(prod.lote) + ' — ' + n + ' lata(s) em estoque</option>';
@@ -26526,7 +26574,7 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
             + '<div style="background:#fff;border-radius:16px;width:100%;max-width:440px;max-height:92vh;overflow:auto;padding:18px 18px 14px;box-sizing:border-box">'
             + '<h3 style="margin:0 0 6px;font-family:\'Bebas Neue\',sans-serif;font-weight:400;font-size:26px;color:#2c1810">Registrar envio — mês ' + p.n + '</h3>'
             + '<p style="margin:0;font-size:13px;color:#475569">Remessa para ' + esc(c.nome || 'assinante') + ': ' + clubeTextoRemessa() + '. '
-            + 'Ao confirmar, as latas são <strong>baixadas do Estoque · Produto Acabado</strong> (0,473 L por lata).'
+            + 'Ao confirmar, baixa <strong>1 un no card Latas 473 ml</strong> de cada estilo/lote, com <strong>Saída em Movimentações</strong> (1 un = 0,473 L).'
             + (clubeLatasEntregues(p) > 0 ? ' Já baixadas neste mês: ' + clubeLatasEntregues(p) + ' de 4 (' + esc(clubeEstilosJaBaixados(p).join(', ')) + ').' : '')
             + '</p>' + selects
             + '<div style="display:flex;gap:8px;margin-top:16px">'
@@ -27401,11 +27449,11 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
         if (!s) return;
         var E = function(x) { return (window.R8 && R8.esc) ? R8.esc(x) : String(x == null ? '' : x); };
         var latas = (dadosERP.produtosAcabados || []).filter(function(p) {
-            return (p.tipoEmbalagem || '') === 'Lata' && !p.embalagemCodigo && (p.camaraFria || 0) > 0;
+            return (p.tipoEmbalagem || '') === 'Lata' && !p.embalagemCodigo && window._r8SaldoLatas473(p) > 0;
         });
         s.innerHTML = latas.length
             ? '<option value="">Selecione o lote</option>' + latas.map(function(p) {
-                var n = Math.floor((p.camaraFria || 0) / 0.473);
+                var n = window._r8SaldoLatas473(p);
                 return '<option value="' + E(p.lote) + '|Lata" data-estilo="' + E(p.estilo) + '">' + E(p.lote) + ' · ' + E(p.estilo) + ' — ' + n + ' latas disponíveis</option>';
             }).join('')
             : '<option value="">Nenhuma lata disponível no envase</option>';
