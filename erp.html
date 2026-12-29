@@ -28,7 +28,7 @@
     // aparelhos (link, app, qualquer celular/tablet), assim que tiverem
     // internet — sem nenhuma ação do usuário.
     // ══════════════════════════════════════════════════════════════════
-    window.R8_BUILD = '2026-12-29-5';
+    window.R8_BUILD = '2026-12-29-6';
     // Endereço público do sistema (usado nos QR Codes de lote, barril, equipamento e câmara fria). Para trocar de domínio, altere só esta linha.
     window.R8_URL_PUBLICA = 'https://rota8cervejaria.com.br';
     // Data de hoje (AAAA-MM-DD) no horário LOCAL — toISOString() usa UTC e, depois das 21h no Brasil, devolvia amanhã.
@@ -22013,7 +22013,7 @@ if(document.readyState === 'loading'){
             <div style="font-size:12px;color:#5f6f84;margin:-4px 0 8px">Remessa mensal do Clube: 4 estilos · 1 lata de 473 ml por estilo (4 latas), baixadas do Estoque · Produto Acabado. Se o envio já foi registrado no card do assinante (baixa feita), lançar a entrega aqui só vincula ao mês, sem baixar de novo. Sem registro no card, lance 1 lata por lote/estilo até completar 4.</div>
             <div class="campo-linha"><label>Quantidade (L)</label><input type="text" id="vendaQtdeLASS" readonly placeholder="Calculado: latas × 473 ml"></div>
             <div class="campo-linha"><label>Observações</label><input type="text" id="vendaObsASS" placeholder="Opcional"></div>
-            <button class="btn-salvar" onclick="salvarVendaAssinante()"><i class="fas fa-check-circle"></i> Salvar Venda PDV</button>
+            <button class="btn-salvar" onclick="salvarVendaAssinante()"><i class="fas fa-check-circle"></i> Salvar Remessa Assinantes</button>
         </div>
         <div id="listaVendasAssinante"></div>
     </div>
