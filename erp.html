@@ -28,7 +28,7 @@
     // aparelhos (link, app, qualquer celular/tablet), assim que tiverem
     // internet — sem nenhuma ação do usuário.
     // ══════════════════════════════════════════════════════════════════
-    window.R8_BUILD = '2026-12-28-17';
+    window.R8_BUILD = '2026-12-29-2';
     // Endereço público do sistema (usado nos QR Codes de lote, barril, equipamento e câmara fria). Para trocar de domínio, altere só esta linha.
     window.R8_URL_PUBLICA = 'https://rota8cervejaria.com.br';
     // Data de hoje (AAAA-MM-DD) no horário LOCAL — toISOString() usa UTC e, depois das 21h no Brasil, devolvia amanhã.
@@ -21098,11 +21098,6 @@ if(document.readyState === 'loading'){
 
     <div id="telaClientes" class="tela">
         <div class="hdr"><div class="hdr-linha1"><button class="btn-tela-voltar" onclick="irParaTelaERP('telaSubCadastros')"><i class="fas fa-arrow-left"></i> Voltar</button><h2>Clientes</h2></div></div>
-        <div style="display:flex;gap:6px;margin:10px 0 14px">
-            <button id="tabCliAssin" class="btn-backup" style="flex:1" onclick="window._cliTab('ASSINANTE')">Assinantes</button>
-            <button id="tabCliPDV" class="btn-backup" style="flex:1" onclick="window._cliTab('PDV')">PDV</button>
-            <button id="tabCliTAP" class="btn-backup" style="flex:1" onclick="window._cliTab('TAP')">TAP</button>
-        </div>
         <div id="conteudoClientes"></div>
     </div>
 
@@ -22267,8 +22262,8 @@ if(document.readyState === 'loading'){
         <div class="rel-card">
             <div class="rel-ico" style="background:#dcfce7"><i class="fas fa-address-book" style="color:#15803d"></i></div>
             <div style="flex:1;min-width:0">
-                <div style="font-weight:700;font-size:13px;color:#2c1810">Clientes — PDV, TAP e Assinantes</div>
-                <div style="font-size:12px;color:#888;margin-top:2px">Cadastro completo, separado por PDV, TAP e Assinantes, com endereço e situação.</div>
+                <div style="font-weight:700;font-size:13px;color:#2c1810">PDV</div>
+                <div style="font-size:12px;color:#888;margin-top:2px">Cadastro completo dos clientes PDV, com endereço e situação.</div>
                 <button class="rel-btn" style="background:#15803d;color:#fff" onclick="window.gerarPDFClientes()"><i class="fas fa-file-pdf"></i> Gerar PDF</button>
             </div>
         </div>
@@ -25955,7 +25950,7 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
     'use strict';
     var PEND = 'erp/rota8cervejaria/dados/clientes_pendentes';
     var CLI  = 'erp/rota8cervejaria/dados/clientes';
-    var aba = 'ASSINANTE';
+    var aba = null; // Clientes abre só com 2 cards menu: PDV e Assinantes (29/12/2026)
     var pendentes = [];
     var editandoId = null;
     var CAMPOS = [
@@ -26103,20 +26098,40 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
         if (typeof salvarDadosFirebase === 'function') salvarDadosFirebase();
     }
 
+    // Clientes (decisão de Joacir, 29/12/2026): somente dois cards
+    // menu na abertura — PDV e Assinantes. TAP deixa de ser aba
+    // separada: clientes TAP aparecem dentro de PDV, sem perder
+    // cadastro, tipo, prazo do barril nem ações.
+    function pintarMenuClientes(box) {
+        var arr = todos();
+        var nPdv = arr.filter(function(c) { return c.tipo === 'PDV' || c.tipo === 'TAP'; }).length;
+        var nAss = arr.filter(function(c) { return c.tipo === 'ASSINANTE'; }).length;
+        function cardMenu(tipo, icone, cor, titulo, sub, n) {
+            return '<div data-r8-fn="_cliTab" data-r8-arg="' + tipo + '" style="background:linear-gradient(180deg,#fff,#fffaf0);border:2px solid #c49a2b;border-radius:16px;box-shadow:0 2px 8px rgba(44,24,16,.08);padding:22px 16px;margin-bottom:14px;text-align:center;cursor:pointer">'
+                + '<div style="font-size:30px;color:' + cor + '"><i class="fas ' + icone + '"></i></div>'
+                + '<div style="font-size:34px;font-weight:800;color:' + cor + ';line-height:1.15">' + n + '</div>'
+                + '<div style="font-size:19px;font-weight:800;color:#2c1810">' + titulo + '</div>'
+                + '<div style="font-size:13px;color:#5f6f84;margin-top:2px">' + sub + '</div></div>';
+        }
+        box.innerHTML =
+            cardMenu('PDV', 'fa-store', '#15803d', 'PDV', 'Pontos de venda · inclui clientes TAP', nPdv)
+            + cardMenu('ASSINANTE', 'fa-users', '#8a6414', 'Assinantes', 'Clube do Assinante · planos Semestral e Anual', nAss);
+    }
+    window._cliVoltarMenu = function() {
+        aba = null; editandoId = null;
+        assinantesGrupo = null; assinanteAbertoId = null; assinanteAbertaSituacao = null;
+        window._renderClientes();
+    };
     window._renderClientes = function() {
-        ['ASSINANTE', 'PDV', 'TAP'].forEach(function(t) {
-            var b = document.getElementById('tabCli' + (t === 'ASSINANTE' ? 'Assin' : t));
-            if (b) {
-                b.style.background = (t === aba) ? '#2c1810' : '#fff';
-                b.style.color = (t === aba) ? '#f0c674' : '#6b5847';
-            }
-        });
         var box = document.getElementById('conteudoClientes');
         if (!box) return;
-        if (aba === 'ASSINANTE') return carregarAssinantes(box);
-        pintarCadastro(box);
+        if (!aba) return pintarMenuClientes(box);
+        box.innerHTML = '<button class="btn-tela-voltar" style="margin:4px 0 12px" onclick="window._cliVoltarMenu()"><i class="fas fa-arrow-left"></i> Clientes</button><div id="conteudoClientesInner"></div>';
+        var inner = document.getElementById('conteudoClientesInner');
+        if (aba === 'ASSINANTE') return carregarAssinantes(inner);
+        pintarCadastro(inner);
     };
-    window._cliTab = function(t) { aba = t; editandoId = null; if (t === 'ASSINANTE') { assinantesGrupo = null; assinanteAbertoId = null; assinanteAbertaSituacao = null; } window._renderClientes(); };
+    window._cliTab = function(t) { aba = (t === 'TAP' ? 'PDV' : t); editandoId = null; if (aba === 'ASSINANTE') { assinantesGrupo = null; assinanteAbertoId = null; assinanteAbertaSituacao = null; } window._renderClientes(); };
 
     // ── ASSINANTES: fila de pagamento (Firebase) + ativos (ERP) ──
     function carregarAssinantes(box) {
@@ -26808,18 +26823,18 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
     };
     window._r8AssinantePdf = { linhas: linhasPdfAssinante };
 
-    // ── PDV e TAP: cadastro manual ──
+    // ── PDV (inclui TAP): cadastro manual ──
     function pintarCadastro(box) {
         if (editandoId !== null) return pintarFormulario(box);
-        var lista = todos().filter(function(c) { return c.tipo === aba; });
-        var h = '<button onclick="window._cliNovo()" style="width:100%;padding:10px;background:#c49a2b;color:#1a0f08;border:none;border-radius:10px;font-weight:800;cursor:pointer;margin-bottom:12px">+ Novo cliente ' + aba + '</button>';
-        if (!lista.length) h += '<p style="color:#7a6a5a;font-size:13px;text-align:center">Nenhum cliente ' + aba + ' cadastrado.</p>';
+        var lista = todos().filter(function(c) { return c.tipo === 'PDV' || c.tipo === 'TAP'; });
+        var h = '<button onclick="window._cliNovo()" style="width:100%;padding:10px;background:#c49a2b;color:#1a0f08;border:none;border-radius:10px;font-weight:800;cursor:pointer;margin-bottom:12px">+ Novo cliente PDV</button>';
+        if (!lista.length) h += '<p style="color:#7a6a5a;font-size:13px;text-align:center">Nenhum cliente PDV cadastrado.</p>';
         h += lista.map(function(c) {
             var inativo = c.ativo === false;
             return '<div style="background:#fff;border:2px solid #c49a2b;border-radius:12px;padding:12px;margin-bottom:8px;' + (inativo ? 'opacity:.55' : '') + '">'
-                + '<div style="font-weight:800;font-size:15px;letter-spacing:.4px;color:#2c1810;margin-bottom:8px">CLIENTE ' + esc(aba) + (inativo ? ' <small>(inativo)</small>' : '') + '</div>'
+                + '<div style="font-weight:800;font-size:15px;letter-spacing:.4px;color:#2c1810;margin-bottom:8px">CLIENTE ' + esc(c.tipo || 'PDV') + (inativo ? ' <small>(inativo)</small>' : '') + '</div>'
                 + linhasCliente(c)
-                + (aba === 'TAP' && c.prazoBarrilDias ? '<div style="font-size:13px;color:#2c1810;line-height:1.55"><strong>Prazo do barril:</strong> ' + esc(c.prazoBarrilDias) + ' dias</div>' : '')
+                + (c.tipo === 'TAP' && c.prazoBarrilDias ? '<div style="font-size:13px;color:#2c1810;line-height:1.55"><strong>Prazo do barril:</strong> ' + esc(c.prazoBarrilDias) + ' dias</div>' : '')
                 + '<div style="display:flex;gap:8px;margin-top:8px">'
                 +   '<button data-r8-fn="_cliEditar" data-r8-arg="' + esc(c.id) + '" style="padding:6px 12px;background:#2c1810;color:#f0c674;border:none;border-radius:8px;font-size:12px;cursor:pointer">Editar</button>'
                 +   '<button data-r8-fn="_cliExcluir" data-r8-arg="' + esc(c.id) + '" style="padding:6px 12px;background:#fff;color:#b91c1c;border:1px solid #fecaca;border-radius:8px;font-size:12px;cursor:pointer">Excluir</button>'
@@ -26832,7 +26847,8 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
         var c = todos().find(function(x) { return x.id === editandoId; }) || {};
         var novo = editandoId === 'novo';
         var v = function(k) { return esc(c[k] || ''); };
-        var titulo = (novo ? 'Novo cliente ' : 'Editar cliente ') + aba;
+        var tipoForm = novo ? 'PDV' : (c.tipo || 'PDV');
+        var titulo = (novo ? 'Novo cliente ' : 'Editar cliente ') + tipoForm;
         var h = '<div class="cli-form">'
           + '<h3 class="cli-titulo"><i class="fas fa-address-book"></i> ' + esc(titulo.toUpperCase()) + '</h3>'
           + '<div class="cli-secao"><i class="fas fa-user"></i> Dados</div>'
@@ -26851,7 +26867,7 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
           +   '<div class="cli-campo"><input id="cli_numero" type="text" placeholder="Número" inputmode="numeric" value="' + v('numero') + '"></div>'
           +   '<div class="cli-campo"><input id="cli_bairro" type="text" placeholder="Bairro" value="' + v('bairro') + '"></div>'
           + '</div>';
-        if (aba === 'TAP') {
+        if (tipoForm === 'TAP') {
             h += '<div class="cli-secao"><i class="fas fa-beer"></i> Barril</div>'
               + '<div class="cli-campo cli-full"><input id="cli_prazoBarrilDias" type="number" min="1" placeholder="Prazo do barril em dias" value="' + esc(c.prazoBarrilDias || 30) + '"></div>';
         }
@@ -26876,14 +26892,13 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
         var arr = todos();
         if (editandoId === 'novo') {
             v.id = 'CLI_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
-            v.tipo = aba; v.ativo = true; v.criadoEm = new Date().toISOString();
-            if (aba === 'TAP') v.prazoBarrilDias = parseInt((document.getElementById('cli_prazoBarrilDias') || {}).value, 10) || 30;
+            v.tipo = 'PDV'; v.ativo = true; v.criadoEm = new Date().toISOString();
             arr.push(v);
         } else {
             var c = arr.find(function(x) { return x.id === editandoId; });
             if (!c) return;
             CAMPOS.forEach(function(f) { c[f[0]] = v[f[0]]; });
-            if (aba === 'TAP') c.prazoBarrilDias = parseInt((document.getElementById('cli_prazoBarrilDias') || {}).value, 10) || 30;
+            if (c.tipo === 'TAP') c.prazoBarrilDias = parseInt((document.getElementById('cli_prazoBarrilDias') || {}).value, 10) || 30;
         }
         dadosERP.clientes = arr;
         salvarTudo();
@@ -27125,21 +27140,19 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
         }).join('');
     };
 
-    // ── PDF de Clientes: PDV, TAP e Assinantes ──
+    // ── PDF de Relatórios: somente PDV ──
     window.gerarPDFClientes = function() {
         var jsPDFlib = window.jspdf;
         if (!jsPDFlib) { R8.toast.erro('Biblioteca de PDF indisponível.'); return; }
         var doc = new jsPDFlib.jsPDF();
-        r8pdfCabecalho(doc, 'Clientes', 'PDV, TAP e Assinantes');
+        r8pdfCabecalho(doc, 'PDV', 'Cadastro completo dos clientes PDV');
         var todos = window._r8ListarClientes ? window._r8ListarClientes() : [];
         var grupos = [
-            { tipo: 'PDV', titulo: 'Clientes PDV', head: ['Nome', 'CPF/CNPJ', 'Celular', 'Endereço', 'Situação'] },
-            { tipo: 'TAP', titulo: 'Clientes TAP', head: ['Nome', 'CPF/CNPJ', 'Celular', 'Endereço', 'Prazo barril', 'Situação'] },
-            { tipo: 'ASSINANTE', titulo: 'Assinantes', head: ['Nome', 'CPF', 'Celular', 'Endereço', 'Plano', 'Situação'] }
+            { tipos: ['PDV', 'TAP'], titulo: 'Clientes PDV', head: ['Nome', 'CPF/CNPJ', 'Celular', 'Endereço', 'Prazo barril', 'Situação'] }
         ];
         var y = 40;
         grupos.forEach(function(g) {
-            var itens = todos.filter(function(c) { return c.tipo === g.tipo; });
+            var itens = todos.filter(function(c) { return g.tipos.indexOf(c.tipo) !== -1; });
             if (y > 250) { doc.addPage(); y = 20; }
             doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(44, 24, 16);
             doc.text(g.titulo + ' (' + itens.length + ')', 14, y);
@@ -27147,8 +27160,8 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
                 var end = [c.rua, c.numero].filter(Boolean).join(', ') + (c.bairro ? ' - ' + c.bairro : '') + (c.cidade ? ' - ' + c.cidade : '');
                 var sit = expiradoPix(c) ? 'Expirado (48h sem PIX)' : (aguardandoPix(c) ? 'Aguardando pagamento (Pix)' : (c.ativo === false ? 'Inativo' : 'Ativo'));
                 var linha = [c.nome || '—', c.documento || '—', c.celular || '—', end || '—'];
-                if (g.tipo === 'TAP') linha.push((c.prazoBarrilDias || 30) + ' dias');
-                if (g.tipo === 'ASSINANTE') linha.push(c.plano || '—');
+                if (g.tipos.indexOf('PDV') !== -1) { linha.push(c.tipo === 'TAP' ? (c.prazoBarrilDias || 30) + ' dias' : '—'); }
+                if (g.tipos.indexOf('ASSINANTE') !== -1) linha.push(c.plano || '—');
                 linha.push(sit);
                 return linha;
             });
@@ -27157,7 +27170,7 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
             y = (doc.lastAutoTable && doc.lastAutoTable.finalY ? doc.lastAutoTable.finalY : y + 30) + 12;
         });
         r8pdfRodape(doc);
-        doc.save('clientes_' + obterData() + '.pdf');
+        doc.save('pdv_' + obterData() + '.pdf');
     };
 })();
 </script>

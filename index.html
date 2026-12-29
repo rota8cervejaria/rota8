@@ -761,6 +761,36 @@ window.R8_PRECOS = {
     semestral: { nome: 'Plano Semestral', avista: 600.00,  meses: 6,  acrescimoParcelado: 0.08 },
     anual:     { nome: 'Plano Anual',     avista: 1100.00, meses: 12, acrescimoParcelado: 0.08 }
 };
+// ── LINKS DE PAGAMENTO COM CARTÃO (Asaas) ───────────────────────────────
+// Joacir: cole aqui os 4 links da sua conta Asaas, entre as aspas.
+// Semestral/Anual à vista: cobrança única já com fretes de todos os meses
+// (confira o valor do link para a cidade do cliente; frete varia por cidade).
+// Parcelado: assinatura recorrente mensal (parcela + frete do mês).
+// Enquanto estiver vazio, o botão avisa que o cartão está em breve e
+// orienta PIX/WhatsApp. NUNCA coletar dados de cartão neste site:
+// o pagamento acontece na página hospedada do Asaas.
+window.R8_LINKS_CARTAO_ASAAS = {
+    semestralAvista:    '',
+    semestralParcelado: '',
+    anualAvista:        '',
+    anualParcelado:     ''
+};
+window._r8LinkCartao = function(planoChave, forma){
+    var links = window.R8_LINKS_CARTAO_ASAAS || {};
+    var chave = (planoChave === 'anual' ? 'anual' : 'semestral') + (forma === 'parcelado' ? 'Parcelado' : 'Avista');
+    var url = String(links[chave] || '').trim();
+    return /^https:\/\//i.test(url) ? url : '';
+};
+window._r8PagarCartao = function(d){
+    var url = window._r8LinkCartao(d.planoChave, d.forma);
+    if(!url){
+        window._r8Aviso('Pagamento com cartão em breve. Por enquanto, pague pelo PIX acima ou envie o pedido pelo WhatsApp.');
+        return false;
+    }
+    window.open(url, '_blank', 'noopener');
+    window._r8Aviso('Abrimos a página segura do Asaas para pagar com cartão. Seu cadastro fica aguardando pagamento até a confirmação no sistema da Rota 8.');
+    return true;
+};
 window._r8PlanosAssinatura = window.R8_PRECOS;
 window._r8PrecoPlano = function(plano, forma){
     var parcelado = forma === 'parcelado';
@@ -1088,7 +1118,7 @@ window._r8OcultarPix = function(){
     if(p) p.style.display = 'none';
     window._r8PixGerado = false;
     if(estavaVisivel)
-        window._r8DefinirStatusCadastro('Dados alterados. Clique em "Cadastrar e gerar PIX" para registrar a alteração e gerar o PIX atualizado.', 'aviso');
+        window._r8DefinirStatusCadastro('Dados alterados. Clique em "Cadastrar e gerar PIX" ou "Cadastrar e pagar com cartão" para registrar a alteração.', 'aviso');
 };
 
 window._r8CpfValido = function(cpf){
@@ -1241,7 +1271,7 @@ window._r8AvisarCadastro = function(estado){
         ? 'Cadastro registrado no sistema da Rota 8. Agora pague o PIX abaixo e, após o pagamento, envie o pedido pelo WhatsApp para confirmação.'
         : estado === 'existente'
         ? 'Não foi possível confirmar o registro no sistema (permissão negada ou cadastro já existente). Pague o PIX e envie o pedido pelo WhatsApp para confirmação — sem esse envio, o cadastro pode não constar no sistema.'
-        : 'Não foi possível registrar o cadastro no sistema agora. Sem problema: pague o PIX abaixo e envie o pedido pelo WhatsApp — o cadastro segue por lá para confirmação.';
+        : 'Não foi possível registrar o cadastro no sistema agora. Sem problema: pague o PIX ou o cartão abaixo e envie o pedido pelo WhatsApp — o cadastro segue por lá para confirmação.';
 };
 
 window._r8GravarCliente = function(d){
@@ -1310,19 +1340,28 @@ window._r8MostrarPix = function(d, estadoCadastro){
         +   '<div><span>Assinatura</span><b>' + d.plano.nome + ' · ' + window._r8RotuloPreco(d.plano, d.forma) + (d.forma === 'parcelado' ? ' · acréscimo de 8%' : '') + '</b></div>'
         +   '<div><span>Entrega do 1º envio (' + d.opcao.nome + ') — frete do 1º envio</span><b>' + frete + '</b></div>'
         +   '<div><span>Prazo</span><b>' + (d.opcao.prazo || 'a confirmar') + '</b></div>'
-        +   '<div class="cad-total"><span>' + (d.forma === 'parcelado' ? 'Total de hoje (1ª parcela + frete do 1º envio)' : 'Total de hoje (plano à vista + frete do 1º envio)') + '</span><b>' + totalHoje + '</b></div>'
+        +   '<div class="cad-total"><span>' + (d.forma === 'parcelado' ? 'Total de hoje (1ª parcela + frete do 1º envio)' : 'Total de hoje (plano à vista + fretes dos ' + d.plano.meses + ' envios)') + '</span><b>' + totalHoje + '</b></div>'
         +   '<div><span>Pagamento</span><b>' + window._r8TextoPagamentoHoje(d.plano, d.forma, d.opcao.valor, d.freteFixo) + '</b></div>'
         + '</div>'
         + '<p class="cad-pix-texto"><strong>Digite no PIX o valor de hoje: ' + totalHoje + '</strong></p>'
         + '<div class="chave-pix">52.013.107/0001-78</div>'
         + '<p class="cad-pix-texto" id="cadPedidoStatus">' + (estadoCadastro === 'ok' ? 'Cadastro registrado no sistema da Rota 8.' : estadoCadastro === 'existente' ? 'Não foi possível confirmar o registro no sistema (permissão negada ou cadastro já existente) — envie o pedido pelo WhatsApp para confirmação.' : 'Não foi possível registrar o cadastro no sistema agora — ele segue pelo WhatsApp para confirmação.') + '</p>'
         + '<button type="button" class="btn-copiar" id="btnCopiarPixCad">Copiar chave</button>'
+        + '<hr style="border:none;border-top:1px solid #e5d5b8;margin:16px 0">'
+        + '<h4>Ou pague com cartão de crédito</h4>'
+        + '<p class="cad-pix-texto">' + (d.forma === 'parcelado'
+            ? 'Assinatura recorrente mensal no cartão: hoje ' + totalHoje + ' (1ª parcela + frete do 1º envio); nos meses seguintes, parcela + frete daquele envio, cobrado todo mês no cartão.'
+            : 'Cobrança única no cartão de ' + totalHoje + ' — plano à vista já com os fretes dos ' + d.plano.meses + ' envios incluídos, sem cobrança nos meses seguintes.') + '</p>'
+        + '<p class="cad-pix-texto">O pagamento é feito na página segura do Asaas — nenhum dado do cartão é digitado neste site. Seu cadastro fica <strong>aguardando pagamento</strong> até a confirmação no sistema da Rota 8.</p>'
+        + '<button type="button" class="cad-btn cad-btn-principal" id="btnPagarCartaoCad">Pagar com cartão</button>'
         + '<button type="button" class="cad-btn cad-btn-principal" id="btnEnviarPedidoCad">Enviar pedido no WhatsApp</button>';
     box.style.display = 'block';
     var bc = document.getElementById('btnCopiarPixCad');
     if(bc) bc.onclick = function(){
         navigator.clipboard.writeText('52.013.107/0001-78').then(function(){ window._r8Aviso('Chave Pix copiada!'); }).catch(function(){});
     };
+    var bc2 = document.getElementById('btnPagarCartaoCad');
+    if(bc2) bc2.onclick = function(){ window._r8PagarCartao(d); };
     var be = document.getElementById('btnEnviarPedidoCad');
     if(be) be.onclick = function(){ window._r8EnviarPedido(); };
     window._r8PixGerado = true;
@@ -1330,24 +1369,44 @@ window._r8MostrarPix = function(d, estadoCadastro){
 
 // Botão explícito aprovado por Joacir (2026-12-23): Cadastrar envia as
 // informações para o Cadastro de Clientes do ERP e só então gera o PIX.
-window._r8Cadastrar = async function(){
+window._r8Cadastrar = async function(metodo){
+    metodo = metodo === 'cartao' ? 'cartao' : 'pix';
     var d = window._r8DadosCadastro();
     if(!d) return false; // validação apontou o campo; nada foi enviado
-    var btn = document.getElementById('btnCadastrar');
+    var btn = document.getElementById(metodo === 'cartao' ? 'btnCadastrarCartao' : 'btnCadastrar');
+    var btnOutro = document.getElementById(metodo === 'cartao' ? 'btnCadastrar' : 'btnCadastrarCartao');
     var textoBtn = btn ? btn.innerHTML : '';
+    // Abre a janela do Asaas ainda no clique (evita bloqueio de popup);
+    // o destino só é definido depois de registrar o cadastro.
+    var janelaCartao = null, linkCartao = '';
+    if(metodo === 'cartao'){
+        linkCartao = window._r8LinkCartao(d.planoChave, d.forma);
+        if(linkCartao){ try { janelaCartao = window.open('', '_blank'); } catch(e){} }
+    }
     if(btn){ btn.disabled = true; btn.textContent = 'Enviando cadastro...'; }
+    if(btnOutro) btnOutro.disabled = true;
     window._r8DefinirStatusCadastro('Enviando cadastro para o sistema da Rota 8...', '');
     var resultado = null;
     try { resultado = await window._r8GravarCliente(d); } catch(e){ resultado = { id: null, estado: 'erro' }; }
     var estado = resultado && resultado.estado ? resultado.estado : 'erro';
     if(estado === 'ok')
-        window._r8DefinirStatusCadastro('Cadastro registrado no sistema da Rota 8. Agora pague o PIX abaixo.', 'ok');
+        window._r8DefinirStatusCadastro(metodo === 'cartao' ? 'Cadastro registrado no sistema da Rota 8, aguardando pagamento. Complete o pagamento com cartão na página segura do Asaas.' : 'Cadastro registrado no sistema da Rota 8. Agora pague o PIX abaixo.', 'ok');
     else if(estado === 'existente')
-        window._r8DefinirStatusCadastro('Não foi possível confirmar o registro no sistema (permissão negada ou cadastro já existente). Pague o PIX abaixo e envie o pedido pelo WhatsApp para confirmação — sem esse envio, o cadastro pode não constar no sistema.', 'aviso');
+        window._r8DefinirStatusCadastro('Não foi possível confirmar o registro no sistema (permissão negada ou cadastro já existente). Pague o PIX ou o cartão abaixo e envie o pedido pelo WhatsApp para confirmação — sem esse envio, o cadastro pode não constar no sistema.', 'aviso');
     else
         window._r8DefinirStatusCadastro('Não foi possível registrar o cadastro no sistema agora. Sem problema: pague o PIX abaixo e envie o pedido pelo WhatsApp — o cadastro segue por lá.', 'aviso');
     window._r8MostrarPix(d, estado);
+    if(metodo === 'cartao'){
+        if(linkCartao){
+            if(janelaCartao){ try { janelaCartao.opener = null; janelaCartao.location.href = linkCartao; } catch(e){ window.open(linkCartao, '_blank', 'noopener'); } }
+            else window.open(linkCartao, '_blank', 'noopener');
+            window._r8Aviso('Abrimos a página segura do Asaas para pagar com cartão. Seu cadastro fica aguardando pagamento até a confirmação no sistema da Rota 8.');
+        } else {
+            window._r8Aviso('Pagamento com cartão em breve. Seu cadastro foi registrado aguardando pagamento: por enquanto, pague pelo PIX abaixo ou envie o pedido pelo WhatsApp.');
+        }
+    }
     if(btn){ btn.disabled = false; btn.innerHTML = textoBtn; }
+    if(btnOutro) btnOutro.disabled = false;
     var box = document.getElementById('cadPixArea');
     if(box && box.scrollIntoView) box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     return true;
@@ -1408,11 +1467,12 @@ window._r8HtmlCadastro = function(){
         htmlPagamento,
         '  <div id="cadFreteResultado" class="cad-frete" aria-live="polite"></div>',
         '  <button type="button" id="btnRecalcularFrete" class="cad-btn"><i class="fas fa-truck"></i> Calcular Frete por Envio</button>',
-        '  <p class="cad-privacidade" style="font-weight:700;color:#92400e">⏰ Reserva por 48 horas: após cadastrar, você tem 48 horas para pagar o PIX. Passado esse prazo sem pagamento, a reserva expira.</p>',
+        '  <p class="cad-privacidade" style="font-weight:700;color:#92400e">⏰ Reserva por 48 horas: após cadastrar, você tem 48 horas para pagar o PIX ou o cartão. Passado esse prazo sem pagamento, a reserva expira.</p>',
         '  <button type="button" id="btnCadastrar" class="cad-btn cad-btn-principal">Cadastrar e gerar PIX</button>',
-        '  <div id="cadCadastroStatus" class="cad-cadastro-status" aria-live="polite">Confira os dados e o resumo e clique em Cadastrar: suas informações são enviadas para o cadastro de clientes da Rota 8 e, em seguida, o PIX para pagamento é gerado aqui.</div>',
+        '  <button type="button" id="btnCadastrarCartao" class="cad-btn cad-btn-principal" style="background:#1f2937">Cadastrar e pagar com cartão</button>',
+        '  <div id="cadCadastroStatus" class="cad-cadastro-status" aria-live="polite">Confira os dados e o resumo e escolha como pagar: PIX ou cartão de crédito. Nos dois casos, suas informações são enviadas para o cadastro de clientes da Rota 8 e o cadastro fica aguardando pagamento até a confirmação. No cartão, o pagamento é feito na página segura do Asaas — nenhum dado do cartão é digitado neste site.</div>',
         '  <div id="cadPixArea" class="pix-area" style="display:none"></div>',
-        '  <p class="cad-privacidade">Privacidade: ao clicar em Cadastrar, seu cadastro é incluído no cadastro de clientes da Rota 8 e os dados informados são usados somente para processar sua assinatura e a entrega. Você também pode enviar o pedido pelo WhatsApp para confirmação.</p>',
+        '  <p class="cad-privacidade">Privacidade: ao clicar em Cadastrar (PIX ou cartão), seu cadastro é incluído no cadastro de clientes da Rota 8 e os dados informados são usados somente para processar sua assinatura e a entrega. Você também pode enviar o pedido pelo WhatsApp para confirmação.</p>',
         '  <button type="button" id="btnCancelarCadastro" class="cad-cancelar">Cancelar</button>',
         '</div>'
     ].join('\n');
@@ -1460,7 +1520,9 @@ window._r8LigarCadastro = function(){
     var b1 = document.getElementById('btnRecalcularFrete');
     if(b1) b1.onclick = function(){ window._r8CalcularFrete(); };
     var b2 = document.getElementById('btnCadastrar');
-    if(b2) b2.onclick = function(){ window._r8Cadastrar(); };
+    if(b2) b2.onclick = function(){ window._r8Cadastrar('pix'); };
+    var b2c = document.getElementById('btnCadastrarCartao');
+    if(b2c) b2c.onclick = function(){ window._r8Cadastrar('cartao'); };
     // Alterar dados depois de cadastrar fecha o PIX (cadastrar de novo).
     ['nomeAssinante','cpfAssinante','celularAssinante','ruaAssinante','numeroAssinante','bairroAssinante'].forEach(function(id){
         var el = document.getElementById(id);
