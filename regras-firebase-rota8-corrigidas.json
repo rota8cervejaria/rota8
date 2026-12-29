@@ -1,0 +1,37 @@
+{
+  "rules": {
+    "erp": {
+      "rota8cervejaria": {
+        "dados": {
+          ".read": "auth != null && root.child('usuarios').child(auth.uid).child('status').val() === 'aprovado'",
+          ".write": "auth != null && root.child('usuarios').child(auth.uid).child('status').val() === 'aprovado'",
+          "equipamentos":     { ".read": true },
+          "barris":           { ".read": true },
+          "fichasTecnicas":   { ".read": true },
+          "sanitizacoes":     { ".read": true },
+          "produtosAcabados": { ".read": true },
+          "vendasPDV":        { ".read": true },
+          "vendasTaps":       { ".read": true },"clientes":{".read":"auth!=null","$cliente":{".write":"!data.exists()&&newData.exists()&&$cliente.beginsWith('CLI_LANDING_')",".validate":"auth!=null||(newData.child('tipo').val()==='ASSINANTE'&&newData.child('origem').val()==='landing')","$outro":{".validate":"true"}}}
+        },
+        "backups": {
+          ".read": "auth != null && root.child('usuarios').child(auth.uid).child('status').val() === 'aprovado'",
+          ".write": "auth != null && root.child('usuarios').child(auth.uid).child('status').val() === 'aprovado'"
+        },
+        "rastreioPublico": {
+          ".read": true,
+          ".write": "auth != null && root.child('usuarios').child(auth.uid).child('status').val() === 'aprovado'"
+        },
+        "logsErro": { ".read": "auth != null", ".write": true }
+      }
+    },
+    "usuarios": {
+      ".read": "auth != null && root.child('usuarios').child(auth.uid).child('papel').val() === 'admin'",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && (auth.uid === $uid || root.child('usuarios').child(auth.uid).child('papel').val() === 'admin')"
+      }
+    },
+    ".read": false,
+    ".write": false
+  }
+}
