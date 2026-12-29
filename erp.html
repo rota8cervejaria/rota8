@@ -28,7 +28,7 @@
     // aparelhos (link, app, qualquer celular/tablet), assim que tiverem
     // internet — sem nenhuma ação do usuário.
     // ══════════════════════════════════════════════════════════════════
-    window.R8_BUILD = '2026-12-29-2';
+    window.R8_BUILD = '2026-12-29-4';
     // Endereço público do sistema (usado nos QR Codes de lote, barril, equipamento e câmara fria). Para trocar de domínio, altere só esta linha.
     window.R8_URL_PUBLICA = 'https://rota8cervejaria.com.br';
     // Data de hoje (AAAA-MM-DD) no horário LOCAL — toISOString() usa UTC e, depois das 21h no Brasil, devolvia amanhã.
@@ -14767,7 +14767,7 @@ function darBaixaEstoque(loteChave, qtd, tipo, destino) {
     } else if (tipo === 'TAP') {
         prod.taps = parseFloat(((prod.taps || 0) + qtd).toFixed(2));
     }
-    prod.camaraFria = Math.max(0, parseFloat((saldoAntes - qtd).toFixed(2)));
+    prod.camaraFria = Math.max(0, parseFloat((saldoAntes - qtd).toFixed(3))); // 3 casas: lata = 0,473 L exato
 
     if (prod.camaraFria === 0)     prod.status = 'Esgotado';
     else if (prod.camaraFria < 10) prod.status = 'Baixo';
@@ -21968,6 +21968,7 @@ if(document.readyState === 'loading'){
             <input type="hidden" id="vendaCliIdASS">
             <div class="campo-linha"><label>Data *</label><input type="date" id="vendaDataASS" required></div>
             <div class="campo-linha"><label>Quantidade (latas) *</label><input type="number" step="1" min="1" id="vendaQtdeASS" placeholder="0" oninput="window._vendaAssCalc()" required></div>
+            <div style="font-size:12px;color:#5f6f84;margin:-4px 0 8px">Remessa mensal do Clube: 4 estilos · 1 lata de 473 ml por estilo (4 latas), baixadas do Estoque · Produto Acabado. Se o envio já foi registrado no card do assinante (baixa feita), lançar a entrega aqui só vincula ao mês, sem baixar de novo. Sem registro no card, lance 1 lata por lote/estilo até completar 4.</div>
             <div class="campo-linha"><label>Quantidade (L)</label><input type="text" id="vendaQtdeLASS" readonly placeholder="Calculado: latas × 473 ml"></div>
             <div class="campo-linha"><label>Observações</label><input type="text" id="vendaObsASS" placeholder="Opcional"></div>
             <button class="btn-salvar" onclick="salvarVendaAssinante()"><i class="fas fa-check-circle"></i> Salvar Venda PDV</button>
@@ -26171,6 +26172,165 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
         if (!(f > 0)) f = Number(c.fretePrimeiroEnvio);
         return f > 0 ? f : 0;
     }
+    // Remessa mensal do Clube (especificação de Joacir, 29/12/2026):
+    // 4 estilos, 1 lata de 473 ml por estilo = 4 latas (1.892 ml).
+    var CLUBE_REMESSA = { estilos: 4, lataMl: 473, latasPorEstilo: 1, totalLatas: 4, totalMl: 1892 };
+    function clubeTextoRemessa() { return '4 estilos · 1 lata de 473 ml por estilo (4 latas)'; }
+    function clubeComposicao() { return { estilos: 4, lataMl: 473, latasPorEstilo: 1, totalLatas: 4, totalMl: 1892 }; }
+    // Item 3: mesmo id pode coexistir em situações diferentes
+    // (re-cadastro pelo CPF). Ação do Clube sempre no ATIVO.
+    function assinanteAtivoPorId(id, arr) {
+        return (arr || todos()).find(function(x) { return x.id === id && assinanteAtivo(x); }) || null;
+    }
+    function clubeLatasEntregues(p) {
+        return p && p.remessa && Number(p.remessa.latasEntregues) > 0 ? Number(p.remessa.latasEntregues) : 0;
+    }
+    // Item 2: UM caminho só consome o mês. Card e entrega chamam esta
+    // função; mês já enviado sem as 4 latas vinculadas aceita a
+    // entrega seguinte vinculada a ELE (baixa de estoque uma vez por
+    // entrega), nunca consome o mês seguinte pela mesma remessa.
+    function clubeMesParaRemessa(c) {
+        var ciclo = clubeGarantirCiclo(c); if (!ciclo) return null;
+        var aberto = ciclo.parcelas.find(function(p) {
+            return p.status === 'enviado' && clubeLatasEntregues(p) < CLUBE_REMESSA.totalLatas;
+        });
+        if (aberto) return { parcela: aberto, vinculo: true };
+        var atual = ciclo.parcelas.find(function(p) { return p.status !== 'enviado'; });
+        return atual && atual.status === 'confirmado' ? { parcela: atual, vinculo: false } : null;
+    }
+    function clubeRegistrarRemessa(c, p, origem, entrega) {
+        if (!p.remessa) p.remessa = { composicao: clubeComposicao(), latasEntregues: 0, entregas: [] };
+        if (!p.remessa.composicao) p.remessa.composicao = clubeComposicao();
+        if (!Array.isArray(p.remessa.entregas)) p.remessa.entregas = [];
+        p.status = 'enviado';
+        if (!p.enviadoEm) p.enviadoEm = new Date().toISOString();
+        p.remessa.origem = p.remessa.origem || origem;
+        if (entrega && entrega.id && p.remessa.entregas.indexOf(entrega.id) === -1) {
+            p.remessa.entregas.push(entrega.id);
+            p.remessa.latasEntregues = clubeLatasEntregues(p) + (Number(entrega.latas) || 0);
+            if (entrega.estilo) {
+                if (!Array.isArray(p.remessa.estilosEntregues)) p.remessa.estilosEntregues = [];
+                p.remessa.estilosEntregues.push(entrega.estilo);
+            }
+            if (!Array.isArray(p.remessa.baixas)) p.remessa.baixas = [];
+            p.remessa.baixas.push({ lote: entrega.lote || '', estilo: entrega.estilo || '',
+                latas: Number(entrega.latas) || 0, litros: Math.round((Number(entrega.latas) || 0) * 473) / 1000,
+                origem: origem, entregaId: entrega.id, em: new Date().toISOString() });
+        }
+        return p;
+    }
+    // ── Baixa da remessa no Estoque · Produto Acabado (Joacir, 29/12/2026) ──
+    // Efetivar a remessa BAIXA o estoque: 4 estilos, 1 lata de 473 ml
+    // por estilo. Estoque de lata = registro em produtosAcabados com
+    // tipoEmbalagem 'Lata', sem codigo individual, saldo camaraFria em
+    // LITROS; latas disponiveis = piso(camaraFria / 0,473). Cada lata
+    // baixa 0,473 L via darBaixaEstoque (mesma funcao das entregas),
+    // com movimentacao de estoque. Sem saldo/sem os estilos, bloqueia
+    // e nada e baixado nem o mes e consumido.
+    function clubeLatasDisponiveis() {
+        return (dadosERP.produtosAcabados || []).filter(function(p) {
+            return (p.tipoEmbalagem || '') === 'Lata' && !p.embalagemCodigo
+                && Math.floor(((parseFloat(p.camaraFria) || 0) + 1e-9) / 0.473) >= 1;
+        }).slice().sort(function(a, b) {
+            return String(a.dataEnvase || '').localeCompare(String(b.dataEnvase || ''))
+                || String(a.lote || '').localeCompare(String(b.lote || ''));
+        });
+    }
+    function clubeBaixas(p) { return (p && p.remessa && Array.isArray(p.remessa.baixas)) ? p.remessa.baixas : []; }
+    function clubeEstilosJaBaixados(p) {
+        var lista = (p && p.remessa && Array.isArray(p.remessa.estilosEntregues)) ? p.remessa.estilosEntregues.slice() : [];
+        clubeBaixas(p).forEach(function(b) { if (b.estilo && lista.indexOf(b.estilo) === -1) lista.push(b.estilo); });
+        return lista;
+    }
+    function clubeStatusProduto(prod) {
+        prod.status = prod.camaraFria === 0 ? 'Esgotado' : (prod.camaraFria < 10 ? 'Baixo' : 'Disponível');
+    }
+    // Valida e baixa as latas que faltam para fechar a remessa do mes.
+    // chaves: ['lote|Lata', ...], uma por estilo que falta.
+    function clubeBaixarRemessaEstoque(c, p, chaves) {
+        var faltam = CLUBE_REMESSA.totalLatas - clubeLatasEntregues(p);
+        if (faltam <= 0) return { ok: false, erro: 'A remessa deste mês já está completa: 4 latas baixadas do estoque.' };
+        chaves = (chaves || []).filter(Boolean);
+        if (chaves.length !== faltam)
+            return { ok: false, erro: 'Selecione ' + (faltam === 4 ? 'os 4 estilos' : 'as ' + faltam + ' latas restantes') + ' da remessa para baixar do Estoque · Produto Acabado.' };
+        var ja = clubeEstilosJaBaixados(p).map(function(e) { return String(e).toLowerCase(); });
+        var vistos = {}, produtos = [];
+        for (var i = 0; i < chaves.length; i++) {
+            var lote = String(chaves[i]).split('|')[0];
+            var prod = (dadosERP.produtosAcabados || []).find(function(x) {
+                return x.lote === lote && (x.tipoEmbalagem || '') === 'Lata' && !x.embalagemCodigo;
+            });
+            if (!prod) return { ok: false, erro: 'Lote ' + lote + ' não encontrado no Estoque · Produto Acabado (latas).' };
+            if (Math.floor(((parseFloat(prod.camaraFria) || 0) + 1e-9) / 0.473) < 1)
+                return { ok: false, erro: 'Sem saldo de latas do estilo ' + (prod.estilo || lote) + ' (lote ' + lote + ') no Estoque · Produto Acabado.' };
+            var chaveEstilo = String(prod.estilo || prod.lote).toLowerCase();
+            if (vistos[chaveEstilo]) return { ok: false, erro: 'Estilo repetido na remessa: ' + (prod.estilo || lote) + '. São 4 estilos, 1 lata de 473 ml por estilo.' };
+            if (ja.indexOf(chaveEstilo) !== -1) return { ok: false, erro: 'O estilo ' + (prod.estilo || lote) + ' já foi baixado neste mês. Escolha outro estilo.' };
+            vistos[chaveEstilo] = 1; produtos.push(prod);
+        }
+        var movAntes = (dadosERP.movimentacoesEstoque || []).length, baixados = [];
+        for (var j = 0; j < produtos.length; j++) {
+            var okBaixa = (typeof darBaixaEstoque === 'function')
+                && darBaixaEstoque(produtos[j].lote + '|Lata', 0.473, 'ASSINANTE', c.nome || 'Assinante');
+            if (!okBaixa) {
+                baixados.forEach(function(b) {
+                    b.camaraFria = parseFloat(((parseFloat(b.camaraFria) || 0) + 0.473).toFixed(3));
+                    clubeStatusProduto(b);
+                });
+                if (Array.isArray(dadosERP.movimentacoesEstoque)) dadosERP.movimentacoesEstoque.length = movAntes;
+                return { ok: false, erro: 'Baixa recusada no lote ' + produtos[j].lote + ' — nada foi baixado e o mês não foi consumido.' };
+            }
+            baixados.push(produtos[j]);
+        }
+        clubeRegistrarRemessa(c, p, 'card', null);
+        if (!Array.isArray(p.remessa.baixas)) p.remessa.baixas = [];
+        if (!Array.isArray(p.remessa.estilosEntregues)) p.remessa.estilosEntregues = [];
+        produtos.forEach(function(prod) {
+            p.remessa.baixas.push({ lote: prod.lote, estilo: prod.estilo || '', latas: 1, litros: 0.473,
+                origem: 'card', entregaId: null, em: new Date().toISOString() });
+            p.remessa.estilosEntregues.push(prod.estilo || prod.lote);
+        });
+        p.remessa.latasEntregues = clubeLatasEntregues(p) + faltam;
+        return { ok: true, produtos: produtos, faltam: faltam };
+    }
+    // Estorna as baixas feitas pelo card (desfazer envio restaura o estoque).
+    function clubeEstornarBaixasCard(p) {
+        var estornadas = [];
+        clubeBaixas(p).filter(function(b) { return b.origem === 'card'; }).forEach(function(b) {
+            var prod = (dadosERP.produtosAcabados || []).find(function(x) {
+                return x.lote === b.lote && (x.tipoEmbalagem || '') === 'Lata' && !x.embalagemCodigo;
+            });
+            if (!prod) return;
+            var antes = parseFloat(prod.camaraFria) || 0;
+            prod.camaraFria = parseFloat((antes + (Number(b.litros) || 0.473)).toFixed(3));
+            clubeStatusProduto(prod);
+            if (!dadosERP.movimentacoesEstoque) dadosERP.movimentacoesEstoque = [];
+            dadosERP.movimentacoesEstoque.push({
+                id: Date.now() + '_ESTORNO_CLUBE_' + b.lote,
+                data: (typeof obterDataHora === 'function') ? obterDataHora() : new Date().toISOString(),
+                tipo: 'entrada', produto: b.estilo || prod.estilo, quantidade: Number(b.litros) || 0.473,
+                origem: 'ESTORNO_CLUBE', lote: b.lote, tipoEmbalagem: 'Lata', embalagemCodigo: '',
+                destino: 'Estorno da remessa do Clube (mês ' + p.n + ')',
+                saldoAnterior: antes, saldoAtual: prod.camaraFria
+            });
+            estornadas.push(b);
+        });
+        return estornadas;
+    }
+    // Entrega lancada depois da baixa do card: so vincula, sem baixar
+    // de novo. Acha a baixa do card ainda sem entrega vinculada do lote.
+    function clubeVinculoSemBaixa(c, lote) {
+        var ciclo = clubeGarantirCiclo(c); if (!ciclo) return null;
+        var parcelas = ciclo.parcelas.slice().reverse();
+        for (var i = 0; i < parcelas.length; i++) {
+            if (parcelas[i].status !== 'enviado') continue;
+            var baixa = clubeBaixas(parcelas[i]).find(function(b) {
+                return b.origem === 'card' && !b.entregaId && b.lote === lote;
+            });
+            if (baixa) return { parcela: parcelas[i], baixa: baixa };
+        }
+        return null;
+    }
     function clubeSomarMeses(iso, n) {
         var d = new Date(iso); if (isNaN(d)) d = new Date();
         var dia = d.getDate();
@@ -26204,9 +26364,13 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
     function clubeGarantirCiclo(c) {
         if (!assinanteAtivo(c)) return null;
         if (c.cicloClube && Array.isArray(c.cicloClube.parcelas) && c.cicloClube.parcelas.length) return c.cicloClube;
-        // Migração segura: gera do pagamento confirmado/cadastro, sem
+        // Sem valores de pagamento não nasce ciclo zerado (item 4):
+        // melhor sem ciclo, visível, do que mês de R$ 0,00 cobrável.
+        if (!(Number(c.parcela) > 0) && !(Number(c.valorAvista) > 0) && !(Number(c.valorPlanoTotal) > 0) && !(Number(c.valorHoje) > 0) && !(Number(c.total) > 0)) return null;
+        // Migração segura: gera do pagamento confirmado/aprovação, sem
         // apagar nada e sem lançar Financeiro de novo (mês 1 já pago).
-        var inicio = c.pagamentoConfirmadoEm || c.aprovadoEm || c.criadoEm || new Date().toISOString();
+        // criadoEm antigo NÃO vira início retroativo (item 4).
+        var inicio = c.pagamentoConfirmadoEm || c.aprovadoEm || new Date().toISOString();
         var ciclo = clubeCriarCiclo(c, inicio, true);
         ciclo.migrado = true;
         return ciclo;
@@ -26247,7 +26411,8 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
                 : p.valorParcela > 0 ? brl(p.valorParcela) + ' + frete ' + brl(p.frete) : 'só frete');
             var detalhe = comp
                 + (p.confirmadoEm ? ' · pago ' + dataBRcurta(p.confirmadoEm) : '')
-                + (p.enviadoEm ? ' · enviado ' + dataBRcurta(p.enviadoEm) : '');
+                + (p.enviadoEm ? ' · enviado ' + dataBRcurta(p.enviadoEm) : '')
+                + (p.status === 'enviado' ? ' · remessa ' + clubeTextoRemessa() + ' · ' + clubeLatasEntregues(p) + ' de 4 latas baixadas do estoque' : '');
             return '<div style="background:' + (ehAtual ? '#fff7e0' : '#fffaf0') + ';border:' + (ehAtual ? '2px solid #c49a2b' : '1px solid #f0e4c0') + ';border-radius:10px;padding:8px 10px;color:#2c1810">'
                 + '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">'
                 + '<strong style="font-size:14px">Mês ' + p.n + '</strong>'
@@ -26263,6 +26428,7 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
         var atual = clubeParcelaAtual(c);
         var h = '<div style="margin-top:10px;border-top:1px solid #f0e4c0;padding-top:8px">';
         h += '<div style="font-size:14px;font-weight:800;color:#2c1810"><i class="fas fa-calendar-alt" style="color:#8a6414"></i> Os ' + ciclo.meses + ' meses do plano</div>';
+        h += '<div style="font-size:12px;color:#5f6f84;margin-top:2px">Remessa mensal: ' + clubeTextoRemessa() + ' — ao registrar o envio, as 4 latas são baixadas do Estoque · Produto Acabado.</div>';
         if (!atual) {
             h += '<div style="font-size:13px;font-weight:800;color:#15803d;margin-top:6px">Ciclo concluído — ' + ciclo.meses + ' de ' + ciclo.meses + ' meses enviados.</div>';
         } else {
@@ -26278,13 +26444,22 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
                 h += '<button data-r8-fn="_r8ConfirmarMesClube" data-r8-arg="' + esc(c.id) + '" style="margin-top:8px;padding:9px 12px;background:#15803d;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">Confirmar pagamento do mês</button>';
             if (ehAdmin && atual.status === 'confirmado')
                 h += '<button data-r8-fn="_r8RegistrarEnvioClube" data-r8-arg="' + esc(c.id) + '" style="margin-top:8px;padding:9px 12px;background:#8a6414;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">Registrar envio</button>';
+            if (ehAdmin && atual.status === 'confirmado' && atual.n > 1)
+                h += ' <button data-r8-fn="_r8DesfazerConfirmacaoMesClube" data-r8-arg="' + esc(c.id) + '" style="margin-top:8px;padding:9px 12px;background:#fff;color:#b91c1c;border:1px solid #fecaca;border-radius:8px;font-weight:700;cursor:pointer">Desfazer confirmação do mês</button>';
         }
+        var ultimoEnviado = ciclo.parcelas.slice().reverse().find(function(p) { return p.status === 'enviado'; });
+        if (ehAdmin && ultimoEnviado && clubeLatasEntregues(ultimoEnviado) > 0 && clubeLatasEntregues(ultimoEnviado) < CLUBE_REMESSA.totalLatas)
+            h += '<button data-r8-fn="_r8RegistrarEnvioClube" data-r8-arg="' + esc(c.id) + '" data-r8-arg2="completar" style="margin-top:8px;padding:9px 12px;background:#8a6414;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">Completar remessa do mês ' + ultimoEnviado.n + ' (baixar ' + (CLUBE_REMESSA.totalLatas - clubeLatasEntregues(ultimoEnviado)) + ' lata(s) do estoque)</button>';
+        var baixasUltimo = ultimoEnviado ? clubeBaixas(ultimoEnviado) : [];
+        var soBaixaCard = baixasUltimo.length > 0 && baixasUltimo.every(function(b) { return b.origem === 'card'; });
+        if (ehAdmin && ultimoEnviado && (clubeLatasEntregues(ultimoEnviado) === 0 || soBaixaCard))
+            h += ' <button data-r8-fn="_r8DesfazerEnvioClube" data-r8-arg="' + esc(c.id) + '" style="margin-top:8px;padding:9px 12px;background:#fff;color:#b91c1c;border:1px solid #fecaca;border-radius:8px;font-weight:700;cursor:pointer">Desfazer envio do mês ' + ultimoEnviado.n + (soBaixaCard ? ' (restaura o estoque)' : '') + '</button>';
         h += linhasMesesCiclo(ciclo) + '</div>';
         return h;
     }
     window._r8ConfirmarMesClube = function(id) {
         if (!window._r8ExigirAdmin('Confirmar pagamento do mês é restrito a Administradores.')) return;
-        var arr = todos(); var c = arr.find(function(x) { return x.id === id; });
+        var arr = todos(); var c = assinanteAtivoPorId(id, arr);
         var p = c && clubeParcelaAtual(c);
         if (!p || p.status !== 'aguardando') { R8.toast.aviso('Não há mês aguardando pagamento.'); return; }
         window.confirmarAcao({
@@ -26303,27 +26478,134 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
             }
         });
     };
-    window._r8RegistrarEnvioClube = function(id) {
+    window._r8RegistrarEnvioClube = function(id, modo) {
         if (!window._r8ExigirAdmin('Registrar envio é restrito a Administradores.')) return;
-        var arr = todos(); var c = arr.find(function(x) { return x.id === id; });
-        var p = c && clubeParcelaAtual(c);
-        if (!p || p.status !== 'confirmado') { R8.toast.aviso('Envio só após o pagamento do mês confirmado.'); return; }
+        var arr = todos(); var c = assinanteAtivoPorId(id, arr);
+        var ciclo = c && clubeGarantirCiclo(c);
+        var p = null;
+        if (ciclo && modo === 'completar')
+            p = ciclo.parcelas.slice().reverse().find(function(x) { return x.status === 'enviado' && clubeLatasEntregues(x) < CLUBE_REMESSA.totalLatas; });
+        else if (c) p = clubeParcelaAtual(c);
+        if (!p || (modo !== 'completar' && p.status !== 'confirmado')) { R8.toast.aviso('Envio só após o pagamento do mês confirmado.'); return; }
+        var faltam = CLUBE_REMESSA.totalLatas - clubeLatasEntregues(p);
+        var ja = clubeEstilosJaBaixados(p).map(function(e) { return String(e).toLowerCase(); });
+        var disponiveis = clubeLatasDisponiveis().filter(function(prod) {
+            return ja.indexOf(String(prod.estilo || prod.lote).toLowerCase()) === -1;
+        });
+        var estilosDisp = [];
+        disponiveis.forEach(function(prod) {
+            var k = String(prod.estilo || prod.lote).toLowerCase();
+            if (estilosDisp.indexOf(k) === -1) estilosDisp.push(k);
+        });
+        if (estilosDisp.length < faltam) {
+            R8.toast.aviso('Estoque · Produto Acabado sem latas suficientes: a remessa precisa de ' + faltam + ' estilo(s) de lata 473 ml e há ' + estilosDisp.length + ' estilo(s) com saldo. Envase as latas antes de registrar o envio — nada foi baixado.');
+            return;
+        }
+        // Pre-selecao obvia: primeiros estilos distintos com saldo
+        // (lote mais antigo primeiro).
+        var preSel = [], vistosPre = {};
+        disponiveis.forEach(function(prod) {
+            var k = String(prod.estilo || prod.lote).toLowerCase();
+            if (!vistosPre[k] && preSel.length < faltam) { vistosPre[k] = 1; preSel.push(prod.lote + '|Lata'); }
+        });
+        var css = 'width:100%;padding:10px;border:1.5px solid #d6cfc4;border-radius:9px;font-size:14px;box-sizing:border-box;margin-top:4px;background:#fff';
+        var lab = 'display:block;margin-top:12px;font-size:12px;font-weight:700;color:#2c1810';
+        var opcoes = function(selChave) {
+            return '<option value="">Selecione o estilo...</option>' + disponiveis.map(function(prod) {
+                var n = Math.floor(((parseFloat(prod.camaraFria) || 0) + 1e-9) / 0.473);
+                var chave = prod.lote + '|Lata';
+                return '<option value="' + esc(chave) + '"' + (chave === selChave ? ' selected' : '') + '>'
+                    + esc(prod.estilo || prod.lote) + ' · lote ' + esc(prod.lote) + ' — ' + n + ' lata(s) em estoque</option>';
+            }).join('');
+        };
+        var selects = '';
+        for (var i = 0; i < faltam; i++)
+            selects += '<label style="' + lab + '">Estilo ' + (clubeLatasEntregues(p) + i + 1) + ' de 4 — 1 lata de 473 ml</label>'
+                + '<select class="r8-envio-lata" style="' + css + '">' + opcoes(preSel[i]) + '</select>';
+        var html = '<div id="_r8ModalEnvioClube" style="position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:9000;display:flex;align-items:center;justify-content:center;padding:16px">'
+            + '<div style="background:#fff;border-radius:16px;width:100%;max-width:440px;max-height:92vh;overflow:auto;padding:18px 18px 14px;box-sizing:border-box">'
+            + '<h3 style="margin:0 0 6px;font-family:\'Bebas Neue\',sans-serif;font-weight:400;font-size:26px;color:#2c1810">Registrar envio — mês ' + p.n + '</h3>'
+            + '<p style="margin:0;font-size:13px;color:#475569">Remessa para ' + esc(c.nome || 'assinante') + ': ' + clubeTextoRemessa() + '. '
+            + 'Ao confirmar, as latas são <strong>baixadas do Estoque · Produto Acabado</strong> (0,473 L por lata).'
+            + (clubeLatasEntregues(p) > 0 ? ' Já baixadas neste mês: ' + clubeLatasEntregues(p) + ' de 4 (' + esc(clubeEstilosJaBaixados(p).join(', ')) + ').' : '')
+            + '</p>' + selects
+            + '<div style="display:flex;gap:8px;margin-top:16px">'
+            + '<button type="button" onclick="window._r8ConfirmarEnvioClube()" style="flex:1;padding:12px;background:#8a6414;color:#fff;border:none;border-radius:10px;font-weight:700;cursor:pointer">Registrar envio e baixar estoque</button>'
+            + '<button type="button" onclick="window._r8FecharEnvioClube()" style="flex:1;padding:12px;background:#e2e8f0;color:#334155;border:none;border-radius:10px;font-weight:700;cursor:pointer">Cancelar</button>'
+            + '</div></div></div>';
+        var antigo = document.getElementById('_r8ModalEnvioClube'); if (antigo) antigo.remove();
+        window._r8EnvioClubePendente = { id: id, mes: p.n };
+        document.body.insertAdjacentHTML('beforeend', html);
+    };
+    window._r8FecharEnvioClube = function() {
+        var m = document.getElementById('_r8ModalEnvioClube'); if (m) m.remove();
+        window._r8EnvioClubePendente = null;
+    };
+    window._r8ConfirmarEnvioClube = function() {
+        var pend = window._r8EnvioClubePendente; if (!pend) return;
+        var arr = todos(); var c = assinanteAtivoPorId(pend.id, arr);
+        var ciclo = c && clubeGarantirCiclo(c);
+        var p = ciclo && ciclo.parcelas.find(function(x) { return x.n === pend.mes; });
+        if (!c || !p) { R8.toast.aviso('Assinante/mês não encontrado.'); return; }
+        var chaves = Array.prototype.map.call(document.querySelectorAll('.r8-envio-lata'), function(sel) { return sel.value; });
+        var res = clubeBaixarRemessaEstoque(c, p, chaves);
+        if (!res.ok) { R8.toast.aviso(res.erro); return; }
+        dadosERP.clientes = arr;
+        if (typeof registrarAuditoria === 'function')
+            registrarAuditoria('Clientes', 'registrar_envio_clube', 'ASSINANTE — ' + (c.nome || '') + ' (' + pend.id + ') · mês ' + p.n + '/' + ciclo.meses
+                + ' · remessa ' + clubeTextoRemessa()
+                + ' · baixa Estoque Produto Acabado: ' + res.produtos.map(function(prod) { return (prod.estilo || prod.lote) + ' (lote ' + prod.lote + ', 1 lata 473 ml)'; }).join(', '));
+        window._r8FecharEnvioClube();
+        salvarTudo();
+        R8.toast.ok('Envio do mês ' + p.n + ' registrado — ' + res.faltam + ' lata(s) baixada(s) do Estoque · Produto Acabado (' + clubeLatasEntregues(p) + ' de 4).');
+        window._renderClientes();
+    };
+    window._r8DesfazerEnvioClube = function(id) {
+        if (!window._r8ExigirAdmin('Desfazer envio é restrito a Administradores.')) return;
+        var arr = todos(); var c = assinanteAtivoPorId(id, arr);
+        var ciclo = c && clubeGarantirCiclo(c);
+        var p = ciclo && ciclo.parcelas.slice().reverse().find(function(x) { return x.status === 'enviado'; });
+        var baixas = p ? clubeBaixas(p) : [];
+        var temEntrega = baixas.some(function(b) { return b.origem !== 'card'; })
+            || (!baixas.length && p && clubeLatasEntregues(p) > 0);
+        if (!p || temEntrega) { R8.toast.aviso('Envio com entrega vinculada não é desfeito por aqui.'); return; }
+        var nCard = baixas.filter(function(b) { return b.origem === 'card'; }).length;
         window.confirmarAcao({
-            titulo: 'Registrar envio',
-            msg: 'Registrar o envio do mês ' + p.n + ' para ' + (c.nome || 'assinante') + ' hoje?',
-            labelOk: 'Registrar envio',
+            titulo: 'Desfazer envio', labelOk: 'Desfazer envio',
+            msg: 'Desfazer o envio do mês ' + p.n + ' de ' + (c.nome || 'assinante') + '? O mês volta a aguardando envio'
+                + (nCard ? ' e as ' + nCard + ' lata(s) voltam ao Estoque · Produto Acabado.' : '.'),
             onConfirm: function() {
-                p.status = 'enviado'; p.enviadoEm = new Date().toISOString();
+                var estornadas = clubeEstornarBaixasCard(p);
+                p.status = 'confirmado'; p.enviadoEm = null; delete p.remessa;
                 dadosERP.clientes = arr;
                 if (typeof registrarAuditoria === 'function')
-                    registrarAuditoria('Clientes', 'registrar_envio_clube', 'ASSINANTE — ' + (c.nome || '') + ' (' + id + ') · mês ' + p.n + '/' + c.cicloClube.meses);
-                salvarTudo();
-                R8.toast.ok('Envio do mês ' + p.n + ' registrado.');
-                window._renderClientes();
+                    registrarAuditoria('Clientes', 'desfazer_envio_clube', 'ASSINANTE — ' + (c.nome || '') + ' (' + id + ') · mês ' + p.n + '/' + ciclo.meses
+                        + (estornadas.length ? ' · estorno Estoque Produto Acabado: ' + estornadas.map(function(b) { return (b.estilo || b.lote) + ' (lote ' + b.lote + ', 1 lata 473 ml)'; }).join(', ') : ''));
+                salvarTudo(); R8.toast.ok('Envio do mês ' + p.n + ' desfeito' + (estornadas.length ? ' — estoque restaurado.' : '.')); window._renderClientes();
             }
         });
     };
-    window._r8Clube = { criarCiclo: clubeCriarCiclo, garantirCiclo: clubeGarantirCiclo, parcelaAtual: clubeParcelaAtual, atrasada: clubeAtrasada, lancamento: clubeLancamentoFinanceiro };
+    window._r8DesfazerConfirmacaoMesClube = function(id) {
+        if (!window._r8ExigirAdmin('Desfazer confirmação é restrito a Administradores.')) return;
+        var arr = todos(); var c = assinanteAtivoPorId(id, arr);
+        var p = c && clubeParcelaAtual(c);
+        if (!p || p.status !== 'confirmado' || p.n === 1) { R8.toast.aviso('Não há confirmação de mês para desfazer.'); return; }
+        window.confirmarAcao({
+            titulo: 'Desfazer confirmação do mês', labelOk: 'Desfazer confirmação',
+            msg: 'Desfazer a confirmação do mês ' + p.n + ' de ' + (c.nome || 'assinante') + ' (' + brl(p.valorTotal) + ')? O lançamento no Financeiro deste mês é removido e o mês volta a aguardando pagamento.',
+            onConfirm: function() {
+                var chave = 'clube:' + c.id + ':' + c.cicloClube.inicio + ':' + p.n;
+                if (dadosERP.financeiro && Array.isArray(dadosERP.financeiro.r8v))
+                    dadosERP.financeiro.r8v = dadosERP.financeiro.r8v.filter(function(f) { return f.origemClube !== chave; });
+                p.status = 'aguardando'; p.confirmadoEm = null;
+                dadosERP.clientes = arr;
+                if (typeof registrarAuditoria === 'function')
+                    registrarAuditoria('Clientes', 'desfazer_confirmacao_mes_clube', 'ASSINANTE — ' + (c.nome || '') + ' (' + id + ') · mês ' + p.n + '/' + c.cicloClube.meses + ' · ' + brl(p.valorTotal));
+                salvarTudo(); R8.toast.ok('Confirmação do mês ' + p.n + ' desfeita.'); window._renderClientes();
+            }
+        });
+    };
+    window._r8Clube = { criarCiclo: clubeCriarCiclo, garantirCiclo: clubeGarantirCiclo, parcelaAtual: clubeParcelaAtual, atrasada: clubeAtrasada, lancamento: clubeLancamentoFinanceiro, mesParaRemessa: clubeMesParaRemessa, registrarRemessa: clubeRegistrarRemessa, textoRemessa: clubeTextoRemessa, ativoPorId: assinanteAtivoPorId, baixarRemessaEstoque: clubeBaixarRemessaEstoque, latasDisponiveis: clubeLatasDisponiveis, vinculoSemBaixa: clubeVinculoSemBaixa, estornarBaixasCard: clubeEstornarBaixasCard };
     // ── Assinantes: dois planos (correção de Joacir, 28/12/2026) ──
     // Só há dois planos: Semestral (6 meses) e Anual (12 meses); em
     // cada um, pagamento único à vista ou parcelado mensalmente.
@@ -26607,7 +26889,7 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
             + ((situacao === 'aguardando' || situacao === 'expirados') && ehAdmin
                 ? '<button data-r8-fn="_r8ConfirmarPagamentoAssinante" data-r8-arg="' + esc(c.id) + '" style="flex:1;min-width:160px;padding:9px;background:#15803d;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">Confirmar pagamento</button>' : '')
             + '<button data-r8-fn="_r8PdfAssinante" data-r8-arg="' + esc(c.id) + '" data-r8-arg2="' + situacao + '" style="padding:9px 14px;background:#4f46e5;color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer"><i class="fas fa-file-pdf"></i> PDF</button>'
-            + '<button data-r8-fn="_cliExcluir" data-r8-arg="' + esc(c.id) + '" style="padding:9px 12px;background:#fff;color:#b91c1c;border:1px solid #fecaca;border-radius:8px;font-size:12px;cursor:pointer">Excluir</button>'
+            + '<button data-r8-fn="_cliExcluir" data-r8-arg="' + esc(c.id) + '" data-r8-arg2="' + situacao + '" style="padding:9px 12px;background:#fff;color:#b91c1c;border:1px solid #fecaca;border-radius:8px;font-size:12px;cursor:pointer">Excluir</button>'
             + '</div></div>';
         return h;
     }
@@ -26907,10 +27189,19 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
         window._renderClientes();
     };
 
-    window._cliExcluir = function(id) {
+    window._cliExcluir = function(id, situacao) {
         if (!window._r8ExigirAdmin('Excluir clientes é restrito a Administradores.')) return;
         var arr = todos();
-        var c = arr.find(function(x) { return x.id === id; });
+        // Item 3: excluir só o registro da situação aberta; duplicado
+        // de mesmo id em outra situação NÃO é apagado junto.
+        var c = arr.find(function(x) {
+            if (x.id !== id) return false;
+            if (situacao === 'aguardando') return aguardandoPix(x);
+            if (situacao === 'expirados') return expiradoPix(x);
+            if (situacao === 'ativos') return assinanteAtivo(x);
+            if (situacao === 'inativos') return x.tipo === 'ASSINANTE' && x.ativo === false;
+            return x.tipo === 'PDV' || x.tipo === 'TAP' || !situacao;
+        });
         if (!c) return;
         window.confirmarAcao({
             titulo: 'Excluir cliente',
@@ -26921,7 +27212,7 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
                 // gravado pela landing como filho) para lista; ao salvar a
                 // lista sem o cliente, o registro some do módulo e não
                 // ressuscita na sincronização.
-                dadosERP.clientes = arr.filter(function(x) { return x.id !== id; });
+                dadosERP.clientes = arr.filter(function(x) { return x !== c; });
                 if (typeof registrarAuditoria === 'function') registrarAuditoria('Clientes', 'excluir', (c.tipo || '') + ' — ' + (c.nome || '') + ' (' + id + ')');
                 salvarTudo();
                 R8.toast.ok('Cliente excluído.');
@@ -26944,10 +27235,13 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
         var c = arr.find(function(x) { return x.id === id && (aguardandoPix(x) || expiradoPix(x)); });
         if (!c) { R8.toast.aviso('Assinante não está aguardando pagamento.'); return; }
         var estavaExpirado = expiradoPix(c);
+        var ativoAntigo = arr.find(function(x) { return x !== c && x.id === id && assinanteAtivo(x); });
+        var cicloAntigo = ativoAntigo && ativoAntigo.cicloClube && Array.isArray(ativoAntigo.cicloClube.parcelas) ? ativoAntigo.cicloClube : null;
+        var enviadosAntigo = cicloAntigo ? cicloAntigo.parcelas.filter(function(p) { return p.status === 'enviado'; }).length : 0;
         var hoje = (c.valorHoje !== undefined && c.valorHoje !== null) ? c.valorHoje : c.total;
         window.confirmarAcao({
             titulo: 'Confirmar pagamento',
-            msg: 'Confirmou o Pix de ' + (c.nome || 'assinante') + (hoje !== undefined && hoje !== null && hoje !== '' ? ' (' + brl(hoje) + ' de hoje)' : '') + (estavaExpirado ? ' A reserva já tinha expirado (48h), mas o cadastro foi mantido.' : '') + '? Ele passa a assinante ativo e pode receber entrega.',
+            msg: 'Confirmou o Pix de ' + (c.nome || 'assinante') + (hoje !== undefined && hoje !== null && hoje !== '' ? ' (' + brl(hoje) + ' de hoje)' : '') + (estavaExpirado ? ' A reserva já tinha expirado (48h), mas o cadastro foi mantido.' : '') + (ativoAntigo ? ' ATENÇÃO: já existe cadastro ATIVO deste CPF' + (cicloAntigo ? ' com ciclo vigente (' + enviadosAntigo + ' de ' + cicloAntigo.meses + ' meses enviados, ' + (cicloAntigo.meses - enviadosAntigo) + ' restantes)' : '') + '. Confirmar encerra esse ciclo e o substitui pelo novo; o Financeiro antigo é mantido e o resumo do ciclo encerrado fica registrado no cadastro.' : '') + '? Ele passa a assinante ativo e pode receber entrega.',
             labelOk: 'Confirmar pagamento',
             onConfirm: function() {
                 c.statusPagamento = 'confirmado';
@@ -26956,13 +27250,18 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
                     Number(c.parcela) <= 0 && Number(hoje) >= (Number(c.valorAvista) || Number(c.valorPlanoTotal) || 0) + clubeFrete(c) * clubeMeses(c) - 0.01);
                 delete c.expiradoEm;
                 c.ativo = true;
+                if (cicloAntigo) {
+                    if (!Array.isArray(c.ciclosEncerrados)) c.ciclosEncerrados = [];
+                    c.ciclosEncerrados.push({ inicio: cicloAntigo.inicio, meses: cicloAntigo.meses,
+                        mesesEnviados: enviadosAntigo, encerradoEm: c.pagamentoConfirmadoEm, motivo: 're-cadastro pelo mesmo CPF' });
+                }
                 // Mesmo id = mesmo assinante: o cadastro confirmado
                 // substitui o duplicado antigo, sem virar dois ativos.
                 dadosERP.clientes = arr.filter(function(x) { return x === c || x.id !== id; });
                 assinanteAbertoId = null; assinantesGrupo = null;
                 clubeLancamentoFinanceiro(c, c.cicloClube.parcelas[0]);
                 if (typeof registrarAuditoria === 'function')
-                    registrarAuditoria('Clientes', 'confirmar_pagamento', 'ASSINANTE — ' + (c.nome || '') + ' (' + id + ')' + (hoje !== undefined && hoje !== null && hoje !== '' ? ' · hoje ' + brl(hoje) : '') + (estavaExpirado ? ' · após expiração de 48h' : ''));
+                    registrarAuditoria('Clientes', 'confirmar_pagamento', 'ASSINANTE — ' + (c.nome || '') + ' (' + id + ')' + (hoje !== undefined && hoje !== null && hoje !== '' ? ' · hoje ' + brl(hoje) : '') + (estavaExpirado ? ' · após expiração de 48h' : '') + (cicloAntigo ? ' · ciclo anterior encerrado (' + enviadosAntigo + '/' + cicloAntigo.meses + ' enviados)' : ''));
                 salvarTudo();
                 R8.toast.ok('Pagamento confirmado — assinante ativo.');
                 window._renderClientes();
@@ -26975,20 +27274,53 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
         if (!window._r8ExigirAdmin('Aprovar assinantes é restrito a Administradores.')) return;
         var p = pendentes.find(function(x) { return x._id === id; });
         if (!p) return;
+        // Item 4: aprovar legado cria ciclo + Financeiro + Auditoria no
+        // mesmo ato, com os valores do pedido. Sem valores no pedido,
+        // pede antes — nunca nasce ciclo zerado/retroativo.
+        var temValores = Number(p.parcela) > 0 || Number(p.valorAvista) > 0 || Number(p.valorPlanoTotal) > 0 || Number(p.valorHoje) > 0 || Number(p.total) > 0;
+        var valores = null;
+        if (!temValores) {
+            var vHoje = window.prompt('Pedido antigo sem valores. Valor pago hoje (R$):', '');
+            if (vHoje === null) return;
+            var vParcela = window.prompt('Parcela mensal (R$) — 0 se foi à vista:', '0');
+            if (vParcela === null) return;
+            var vFrete = window.prompt('Frete por remessa (R$):', '0');
+            if (vFrete === null) return;
+            function num(v) { return Number(String(v).replace(/[^0-9,.-]/g, '').replace('.', '').replace(',', '.')) || 0; }
+            valores = { valorHoje: num(vHoje), parcela: num(vParcela), frete: num(vFrete) };
+            if (!(valores.valorHoje > 0)) { R8.toast.aviso('Informe o valor pago para aprovar — sem valor não nasce ciclo.'); return; }
+        }
         window.confirmarAcao({
             titulo: 'Confirmar pagamento',
-            msg: 'Confirmou o Pix de ' + p.nome + '? Isso libera o cadastro como assinante para entrega.',
+            msg: 'Confirmou o Pix de ' + p.nome + '? Isso libera o cadastro como assinante para entrega, cria o ciclo mensal a partir de hoje e lança o mês 1 no Financeiro.',
             labelOk: 'Confirmar',
             onConfirm: function() {
                 var agora = new Date().toISOString();
                 var cliente = {
                     id: 'CLI_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-                    tipo: 'ASSINANTE', ativo: true,
-                    nome: p.nome || '', documento: p.cpf || '', celular: p.celular || '',
-                    cep: p.cep || '', cidade: p.cidade || '', rua: p.rua || '', numero: p.numero || '', bairro: p.bairro || '',
-                    plano: p.plano || '', remessas: p.remessas || 0,
+                    tipo: 'ASSINANTE', ativo: true, statusPagamento: 'confirmado', pagamentoConfirmadoEm: agora,
+                    nome: p.nome || '', documento: p.documento || p.cpf || '', celular: p.celular || '',
+                    cep: p.cep || '', cidade: p.cidade || '', uf: p.uf || '', rua: p.rua || '', numero: p.numero || '', bairro: p.bairro || '',
+                    plano: p.plano || '', planoCodigo: p.planoCodigo || '', remessas: p.remessas || 0,
+                    formaPagamento: p.formaPagamento || (valores && valores.parcela > 0 ? 'parcelado' : 'avista'),
+                    valorPlanoTotal: Number(p.valorPlanoTotal) || 0,
+                    // À vista informado pelo valor pago hoje: plano =
+                    // hoje - fretes de todos os meses (regra vigente).
+                    valorAvista: Number(p.valorAvista) || (valores && !(valores.parcela > 0)
+                        ? Math.max(0, valores.valorHoje - valores.frete * (Number(p.remessas) === 12 || /anual/i.test(p.plano || '') ? 12 : 6)) : 0),
+                    parcela: Number(p.parcela) || (valores ? valores.parcela : 0),
+                    parcelasRestantes: p.parcelasRestantes || 0,
+                    frete_modalidade: p.frete_modalidade || '',
+                    fretePrimeiroEnvio: Number(p.fretePrimeiroEnvio) || (valores ? valores.frete : 0),
+                    freteFixoCidade: p.freteFixoCidade || '',
+                    freteFixoValor: Number(p.freteFixoValor) || (valores ? valores.frete : 0),
+                    valorHoje: Number(p.valorHoje) || Number(p.total) || (valores ? valores.valorHoje : 0),
+                    total: Number(p.total) || Number(p.valorHoje) || (valores ? valores.valorHoje : 0),
+                    observacoes: p.observacoes || '',
                     origemPendenteId: id, criadoEm: p.criadoEm || agora, aprovadoEm: agora
                 };
+                clubeCriarCiclo(cliente, agora, true,
+                    !(Number(cliente.parcela) > 0) && Number(cliente.valorHoje) >= (Number(cliente.valorAvista) || Number(cliente.valorPlanoTotal) || 0) + clubeFrete(cliente) * clubeMeses(cliente) - 0.01);
                 var db = window.db;
                 db.ref(CLI).transaction(function(atual) {
                     var arr = Array.isArray(atual) ? atual : (atual ? Object.values(atual) : []);
@@ -26998,6 +27330,13 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
                     if (!res.committed) throw new Error('gravação não confirmada');
                     return db.ref(PEND + '/' + id).update({ status: 'aprovado', aprovadoEm: agora });
                 }).then(function() {
+                    // Financeiro/Auditoria locais + sync, idempotente por origemClube.
+                    var arrLocal = todos();
+                    if (!arrLocal.some(function(x) { return x.id === cliente.id; })) { arrLocal.push(cliente); dadosERP.clientes = arrLocal; }
+                    clubeLancamentoFinanceiro(cliente, cliente.cicloClube.parcelas[0]);
+                    if (typeof registrarAuditoria === 'function')
+                        registrarAuditoria('Clientes', 'aprovar_assinante_legado', 'ASSINANTE — ' + (cliente.nome || '') + ' (' + cliente.id + ') · hoje ' + brl(cliente.valorHoje) + ' · ciclo criado na aprovação');
+                    salvarTudo();
                     R8.toast.ok('Assinante liberado para entrega.');
                     window._renderClientes();
                 }).catch(function(e) {
@@ -27034,6 +27373,7 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
         if (!cliSel || !tipo) return;
         // Item 2 v18: assinante aguardando_pix não é selecionável p/ entrega.
         var lista = todos().filter(function(c) { return c.tipo === tipo && c.ativo !== false && !aguardandoPix(c) && !expiradoPix(c); });
+        var vistos = {}; lista = lista.filter(function(c) { if (vistos[c.id]) return false; vistos[c.id] = 1; return true; });
         cliSel.innerHTML = lista.length
             ? '<option value="">Selecione o cliente</option>' + lista.map(function(c) {
                 return '<option value="' + esc(c.id) + '">' + esc(c.nome) + (c.cidade ? ' — ' + esc(c.cidade) : '') + '</option>';
@@ -27045,7 +27385,10 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
 
     window._vendaCliSel = function(canal) {
         var cliSel = document.getElementById('vendaCli' + canal);
-        var c = cliSel ? todos().find(function(x) { return x.id === cliSel.value; }) : null;
+        var c = cliSel ? todos().find(function(x) {
+            if (x.id !== cliSel.value) return false;
+            return canal === 'ASS' ? assinanteAtivo(x) : (x.tipo === canal || (canal === 'PDV' && x.tipo === 'TAP'));
+        }) : null;
         var nome = document.getElementById('vendaNome' + canal);
         var cid = document.getElementById('vendaCliId' + canal);
         if (nome) nome.value = c ? c.nome : '';
@@ -27089,11 +27432,26 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
         var clienteId = document.getElementById('vendaCliIdASS')?.value || null;
         if (!loteChave) { R8.toast.aviso('Selecione o lote.'); return; }
         if (!destino) { R8.toast.aviso('Selecione o assinante.'); return; }
-        var _cliEntrega = clienteId ? todos().find(function(x) { return x.id === clienteId; }) : null;
+        var _cliEntrega = clienteId ? assinanteAtivoPorId(clienteId) : null;
+        if (clienteId && !_cliEntrega) {
+            var _qualquer = todos().find(function(x) { return x.id === clienteId; });
+            if (_qualquer && expiradoPix(_qualquer)) { R8.toast.aviso('Assinante com reserva expirada (48h sem PIX) — confirme o pagamento em Clientes > Assinantes, no plano dele (seção Expirados), antes da entrega.'); return; }
+            if (_qualquer && aguardandoPix(_qualquer)) { R8.toast.aviso('Assinante aguardando pagamento (Pix) — confirme o pagamento em Clientes > Assinantes antes da entrega.'); return; }
+            R8.toast.aviso('Assinante ativo não encontrado para esta entrega.'); return;
+        }
         if (_cliEntrega && expiradoPix(_cliEntrega)) { R8.toast.aviso('Assinante com reserva expirada (48h sem PIX) — confirme o pagamento em Clientes > Assinantes, no plano dele (seção Expirados), antes da entrega.'); return; }
         if (_cliEntrega && aguardandoPix(_cliEntrega)) { R8.toast.aviso('Assinante aguardando pagamento (Pix) — confirme o pagamento em Clientes > Assinantes antes da entrega.'); return; }
-        var _parcelaEntrega = _cliEntrega ? clubeParcelaAtual(_cliEntrega) : null;
-        if (_cliEntrega && (!_parcelaEntrega || _parcelaEntrega.status !== 'confirmado')) { R8.toast.aviso('Envio só após o pagamento do mês confirmado — confirme em Clientes > Assinantes.'); return; }
+        var _mesRemessa = _cliEntrega ? clubeMesParaRemessa(_cliEntrega) : null;
+        var _parcelaEntrega = _mesRemessa ? _mesRemessa.parcela : null;
+        // Baixa ja feita no Registrar envio (card): esta entrega so
+        // vincula ao mes, SEM baixar o estoque de novo.
+        var _loteVinculo = loteChave ? String(loteChave).split('|')[0] : '';
+        var _vinculo = (_cliEntrega && latas === 1 && _loteVinculo) ? clubeVinculoSemBaixa(_cliEntrega, _loteVinculo) : null;
+        var _semBaixa = !!(_vinculo && (!_parcelaEntrega || _parcelaEntrega.n !== _vinculo.parcela.n));
+        if (_cliEntrega && !_parcelaEntrega && !_semBaixa) { R8.toast.aviso('Envio só após o pagamento do mês confirmado — confirme em Clientes > Assinantes.'); return; }
+        if (_parcelaEntrega && !_semBaixa && latas > 0 && clubeLatasEntregues(_parcelaEntrega) + latas > CLUBE_REMESSA.totalLatas) {
+            R8.toast.aviso('Remessa do mês ' + _parcelaEntrega.n + ' é ' + clubeTextoRemessa() + ' — já há ' + clubeLatasEntregues(_parcelaEntrega) + ' lata(s) vinculada(s); esta entrega passaria de 4.'); return;
+        }
         if (!data) { R8.toast.aviso('Informe a data.'); return; }
         if (isNaN(qtd) || qtd <= 0) { R8.toast.aviso('Informe uma quantidade válida.'); return; }
         var partes = loteChave.split('|');
@@ -27103,15 +27461,25 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
             ? dadosERP.produtosAcabados.find(function(p) { return p.lote === lote && (p.embalagemCodigo || p.tipoEmbalagem || '') === chaveEmb; })
             : dadosERP.produtosAcabados.find(function(p) { return p.lote === lote; });
         if (!prod) { R8.toast.erro('Lote/embalagem não encontrado.'); return; }
-        if (!darBaixaEstoque(loteChave, qtd, 'ASSINANTE', destino)) return;
+        if (!_semBaixa && !darBaixaEstoque(loteChave, qtd, 'ASSINANTE', destino)) return;
         if (!dadosERP.vendasAssinantes) dadosERP.vendasAssinantes = [];
+        var _entregaId = 'A' + Date.now() + Math.random().toString(36).slice(2, 7);
         dadosERP.vendasAssinantes.push({
-            id: 'A' + Date.now() + Math.random().toString(36).slice(2, 7),
+            id: _entregaId,
             tipo: 'ASSINANTE', lote: lote, tipoEmbalagem: prod.tipoEmbalagem || '',
             embalagemCodigo: prod.embalagemCodigo || '', data: data, estilo: prod.estilo,
-            quantidadeUn: latas, quantidade: qtd, destino: destino, clienteId: clienteId, observacoes: obs
+            quantidadeUn: latas, quantidade: qtd, destino: destino, clienteId: clienteId, observacoes: obs,
+            mesClube: _semBaixa ? _vinculo.parcela.n : (_parcelaEntrega ? _parcelaEntrega.n : null),
+            cicloInicio: _cliEntrega && _cliEntrega.cicloClube ? _cliEntrega.cicloClube.inicio : null,
+            composicaoRemessa: clubeComposicao(),
+            baixaEstoque: !_semBaixa
         });
-        if (_parcelaEntrega) { _parcelaEntrega.status = 'enviado'; _parcelaEntrega.enviadoEm = new Date().toISOString(); dadosERP.clientes = todos(); }
+        if (_semBaixa) {
+            _vinculo.baixa.entregaId = _entregaId;
+            if (!Array.isArray(_vinculo.parcela.remessa.entregas)) _vinculo.parcela.remessa.entregas = [];
+            if (_vinculo.parcela.remessa.entregas.indexOf(_entregaId) === -1) _vinculo.parcela.remessa.entregas.push(_entregaId);
+            dadosERP.clientes = todos();
+        } else if (_parcelaEntrega) { clubeRegistrarRemessa(_cliEntrega, _parcelaEntrega, 'entrega', { id: _entregaId, latas: latas, estilo: prod.estilo, lote: lote }); dadosERP.clientes = todos(); }
         salvarDadosLocal();
         document.getElementById('vendaLoteASS').value = '';
         document.getElementById('vendaEstiloASS').value = '';
@@ -27121,7 +27489,9 @@ window._R8_BJCP = [{"d":"Altbier","s":"Também: Alt. OG 1.044 a 1.052, IBU 25 a 
         document.getElementById('vendaQtdeASS').value = '';
         document.getElementById('vendaQtdeLASS').value = '';
         document.getElementById('vendaObsASS').value = '';
-        R8.toast.ok('Entrega registrada — ' + destino + ' | Lote: ' + lote + ' | ' + qtd + 'L');
+        R8.toast.ok(_semBaixa
+            ? 'Entrega vinculada ao mês ' + _vinculo.parcela.n + ' — estoque já baixado no Registrar envio, sem nova baixa.'
+            : 'Entrega registrada — ' + destino + ' | Lote: ' + lote + ' | ' + qtd + 'L' + (_parcelaEntrega ? ' | mês ' + _parcelaEntrega.n + ' (' + clubeLatasEntregues(_parcelaEntrega) + ' de 4 latas baixadas do estoque)' : ''));
         window._popularLotesLataASS();
         fecharFormERP('formVendaAssinante');
         window._renderListaAssinantes();
