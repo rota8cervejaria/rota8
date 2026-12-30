@@ -28,7 +28,7 @@
     // aparelhos (link, app, qualquer celular/tablet), assim que tiverem
     // internet — sem nenhuma ação do usuário.
     // ══════════════════════════════════════════════════════════════════
-    window.R8_BUILD = '2026-12-30-3';
+    window.R8_BUILD = '2026-12-30-4';
     // Endereço público do sistema (usado nos QR Codes de lote, barril, equipamento e câmara fria). Para trocar de domínio, altere só esta linha.
     window.R8_URL_PUBLICA = 'https://rota8cervejaria.com.br';
     // ── ITEM 7 (30/12/2026): função ÚNICA de data de calendário ──────
@@ -9015,7 +9015,7 @@ window._calcTotalVendaTAP = function() {
 // ═══════════════════════════════════════════════════════
 // ITEM 5: Dashboard principal
 // ═══════════════════════════════════════════════════════
-// Item 32: bloco "Precisa de atenção" no topo do Dashboard.
+// Item 32: bloco "Precisa de atenção" no final do Dashboard.
 // Só pendências reais existentes; sem pendência, o bloco some.
 // Função pura (testável): recebe as fontes já coletadas.
 window._r8AtencaoItens = function(fontes) {
@@ -9178,7 +9178,7 @@ window.renderDashboard = function() {
 
     var nomeMes = hoje.toLocaleString('pt-BR',{month:'long',timeZone:'America/Sao_Paulo'});
 
-    var h = window._r8AtencaoHtml();
+    var h = '';
 
     // KPIs row 1 - Produção
     h += '<div style="font-size:10px;font-weight:700;color:#6b5b4e;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px"><i class="fas fa-industry" style="color:#d97706" aria-hidden="true"></i> Produção</div>';
@@ -9236,6 +9236,8 @@ window.renderDashboard = function() {
         h += '<button data-r8-fn="irParaTelaERP" data-r8-arg="' + R8.esc(a.tela) + '" style="padding:12px 8px;background:#fff;border:1.5px solid #c49a2b;border-radius:12px;font-size:12px;font-weight:700;color:#2c1810;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px"><i class="fas '+a.ico+'" style="color:'+a.cor+'"></i>'+a.label+'</button>';
     });
     h += '</div>';
+
+    h += window._r8AtencaoHtml();
 
     el.innerHTML = h;
 };
