@@ -28,7 +28,7 @@
     // aparelhos (link, app, qualquer celular/tablet), assim que tiverem
     // internet — sem nenhuma ação do usuário.
     // ══════════════════════════════════════════════════════════════════
-    window.R8_BUILD = '2026-12-30-4';
+    window.R8_BUILD = '2026-12-30-6';
     // Endereço público do sistema (usado nos QR Codes de lote, barril, equipamento e câmara fria). Para trocar de domínio, altere só esta linha.
     window.R8_URL_PUBLICA = 'https://rota8cervejaria.com.br';
     // ── ITEM 7 (30/12/2026): função ÚNICA de data de calendário ──────
@@ -673,6 +673,17 @@
         .param-input::placeholder{color:#c9bda6;font-weight:400}
         .param-input:focus{outline:none;border-bottom:2px solid #c49a2b}
         .param-plato-real{color:#991b1b}
+        /* Ficha Técnica — Parâmetros Técnicos: cada título em uma única linha no celular */
+        .param-tec-label{align-items:baseline}
+        .param-tec-label .param-label-half{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:clamp(10.5px,3.05vw,12.5px);letter-spacing:-.2px;line-height:1.25;padding:0 10px;min-width:0}
+        .param-tec-card{margin-top:5px;box-shadow:0 1px 3px rgba(44,24,16,.06)}
+        .param-tec-card .param-half{padding:11px 12px}
+        .param-tec-card .param-value-row{gap:8px}
+        .param-tec-card .param-input{font-size:clamp(16px,4.6vw,18px)}
+        .param-tec-card .param-plato{font-size:clamp(13px,3.8vw,15px)}
+        /* Parâmetros Técnicos escondidos atrás de + Registrar (padrão Perda no Envase) */
+        #formParametrosTecnicosProducao{padding:22px 12px 16px}
+        #formParametrosTecnicosProducao .param-tec-label .param-label-half{padding:0 4px;font-size:clamp(10px,2.9vw,12.5px)}
         .linha-dupla>div.ld-resp{flex:1.25 1 0;min-width:0}.linha-dupla>div.ld-vol{flex:.75 1 0;min-width:0}
         #producaoData,#producaoTanque{font-size:13px!important;padding-left:6px!important;padding-right:6px!important;min-width:0}
         .linha-dupla>div{flex:1;min-width:120px;display:flex;flex-direction:column;gap:var(--campo-gap)}
@@ -15403,6 +15414,7 @@ window._r8EditarPerdaEnvase = function(id) {
     document.getElementById('perdaEnvaseMotivo').value = p.motivo;
     document.getElementById('perdaEnvaseObs').value = p.obs || '';
     var b = document.getElementById('btnPerdaEnvase'); if (b) b.innerHTML = '<i class="fas fa-save"></i> Salvar alteração';
+    if (window.mostrarFormERP) window.mostrarFormERP('formPerdaEnvaseProducao');
     document.getElementById('perdaEnvaseLitros').focus();
 };
 window._r8ExcluirPerdaEnvase = function(id) {
@@ -15447,6 +15459,7 @@ window._r8RegistrarPerdaEnvase = function() {
     }
     salvarDadosFirebase();
     window._r8LimparFormPerda();
+    if (window.fecharFormERP) window.fecharFormERP('formPerdaEnvaseProducao');
     window._r8AtualizarSaldoTanque();
 };
 
@@ -21634,8 +21647,10 @@ if(document.readyState === 'loading'){
         <div class="linha-dupla"><div><label>Data Produção</label><input type="date" id="producaoData"></div><div><label>Tanque</label><select id="producaoTanque"><option value="">Selecione</option></select></div></div>
         <div class="linha-dupla"><div class="ld-resp"><label>Responsável</label><input type="text" id="producaoResponsavel" placeholder="-"></div><div class="ld-vol"><label>Volume (L)</label><input type="number" step="0.1" id="producaoVolume" placeholder="-"></div></div>
         <div class="secao">Parâmetros Técnicos</div>
-        <div class="param-label-row"><div class="param-label-half">OG Planejada</div><div class="param-label-half param-label-half-real">OG Real</div></div>
-        <div class="param-card">
+        <button class="btn-add-item" onclick="mostrarFormERP('formParametrosTecnicosProducao')"><i class="fas fa-plus-circle"></i> Registrar Parâmetros Técnicos</button>
+        <div id="formParametrosTecnicosProducao" class="form-flutuante"><h3>Registrar Parâmetros Técnicos</h3>
+        <div class="param-label-row param-tec-label"><div class="param-label-half">OG Planejada</div><div class="param-label-half param-label-half-real">OG Real</div></div>
+        <div class="param-card param-tec-card">
             <div class="param-half">
                 <div class="param-value-row">
                     <input type="text" id="producaoOGPlan" class="param-input" placeholder="-" maxlength="5" inputmode="numeric" oninput="window._mascaraDensidade(this);_calcABV('plan');_calcEficiencia();window._atualizarPlato('producaoOGPlan')" onblur="_onBlurDens(this.id)">
@@ -21651,8 +21666,8 @@ if(document.readyState === 'loading'){
                 </div>
             </div>
         </div>
-        <div class="param-label-row"><div class="param-label-half">FG Planejada</div><div class="param-label-half param-label-half-real">FG Real</div></div>
-        <div class="param-card">
+        <div class="param-label-row param-tec-label"><div class="param-label-half">FG Planejada</div><div class="param-label-half param-label-half-real">FG Real</div></div>
+        <div class="param-card param-tec-card">
             <div class="param-half">
                 <div class="param-value-row">
                     <input type="text" id="producaoFGPlan" class="param-input" placeholder="-" maxlength="5" inputmode="numeric" oninput="window._mascaraDensidade(this);_calcABV('plan');window._atualizarPlato('producaoFGPlan')" onblur="_onBlurDens(this.id)">
@@ -21668,8 +21683,8 @@ if(document.readyState === 'loading'){
                 </div>
             </div>
         </div>
-        <div class="param-label-row"><div class="param-label-half">ABV Plan (%) <span style="font-size:9px;color:#10b981;font-weight:700">⟵ auto</span></div><div class="param-label-half param-label-half-real">ABV Real (%) <span style="font-size:9px;color:#10b981;font-weight:700">⟵ auto</span></div></div>
-        <div class="param-card">
+        <div class="param-label-row param-tec-label"><div class="param-label-half">ABV Plan (%) <span style="font-size:9px;color:#10b981;font-weight:700">⟵ auto</span></div><div class="param-label-half param-label-half-real">ABV Real (%) <span style="font-size:9px;color:#10b981;font-weight:700">⟵ auto</span></div></div>
+        <div class="param-card param-tec-card">
             <div class="param-half">
                 <input type="number" step="0.1" id="producaoABVPlan" class="param-input" placeholder="-" style="color:#065f46" title="Calculado automaticamente via fórmula Balling: (OGPlan − FGPlan) × 131,25" tabindex="-1" readonly>
             </div>
@@ -21677,8 +21692,8 @@ if(document.readyState === 'loading'){
                 <input type="number" step="0.1" id="producaoABV" class="param-input param-input-real" placeholder="-" title="Calculado automaticamente via fórmula Balling: (OG − FG) × 131,25" tabindex="-1" readonly>
             </div>
         </div>
-        <div class="param-label-row"><div class="param-label-half">IBU Planejado</div><div class="param-label-half param-label-half-real">IBU Real <span style="font-size:9px;color:#d97706;font-weight:700">⟵ Plan</span></div></div>
-        <div class="param-card">
+        <div class="param-label-row param-tec-label"><div class="param-label-half">IBU Planejado</div><div class="param-label-half param-label-half-real">IBU Real <span style="font-size:9px;color:#d97706;font-weight:700">⟵ Plan</span></div></div>
+        <div class="param-card param-tec-card">
             <div class="param-half">
                 <input type="number" id="producaoIBUPlan" class="param-input" placeholder="-" oninput="var r=document.getElementById('producaoIBU');if(r&&!r._editado){r.value=this.value;}">
             </div>
@@ -21686,8 +21701,8 @@ if(document.readyState === 'loading'){
                 <input type="number" id="producaoIBU" class="param-input param-input-real" placeholder="-" title="Espelha o IBU Planejado. Digite para sobrescrever com medição real." oninput="this._editado=!!this.value;">
             </div>
         </div>
-        <div class="param-label-row"><div class="param-label-half">Dens. Pré-Ferv. Planej.</div><div class="param-label-half param-label-half-real">Dens. Pré-Ferv. Real</div></div>
-        <div class="param-card">
+        <div class="param-label-row param-tec-label"><div class="param-label-half">Dens. Pré-Ferv. Planej.</div><div class="param-label-half param-label-half-real">Dens. Pré-Ferv. Real</div></div>
+        <div class="param-card param-tec-card">
             <div class="param-half">
                 <div class="param-value-row">
                     <input type="text" id="producaoPreFervuraPlan" class="param-input" placeholder="-" maxlength="5" inputmode="numeric" oninput="window._mascaraDensidade(this);window._atualizarPlato('producaoPreFervuraPlan')" onblur="_onBlurDens(this.id)">
@@ -21703,14 +21718,16 @@ if(document.readyState === 'loading'){
                 </div>
             </div>
         </div>
-        <div class="param-label-row"><div class="param-label-half">Vol. Pré-Ferv. Plan. (L)</div><div class="param-label-half param-label-half-real">Vol. Pré-Ferv. Real (L)</div></div>
-        <div class="param-card">
+        <div class="param-label-row param-tec-label"><div class="param-label-half">Vol. Pré-Ferv. Plan. (L)</div><div class="param-label-half param-label-half-real">Vol. Pré-Ferv. Real (L)</div></div>
+        <div class="param-card param-tec-card">
             <div class="param-half">
                 <input type="number" step="0.1" id="producaoVolPreFervuraPlan" class="param-input" placeholder="-">
             </div>
             <div class="param-half param-half-real">
                 <input type="number" step="0.1" id="producaoVolPreFervura" class="param-input param-input-real" placeholder="-">
             </div>
+        </div>
+            <button type="button" class="btn-salvar" onclick="fecharFormERP('formParametrosTecnicosProducao')"><i class="fas fa-check-circle"></i> Concluir</button>
         </div>
         <div class="secao">Água Cervejeira</div>
         <div class="campo-linha"><label>Água — Origem (Cadastro)</label><select id="producaoAguaOrigemSelect" onchange="_onAguaProdOrigemChange()" onfocus="popularSelectAguaOrigemProducao()" style="width:100%"><option value="">— Selecione a origem —</option></select></div>
@@ -21807,8 +21824,9 @@ if(document.readyState === 'loading'){
         <button class="btn-add-item" onclick="mostrarFormERP('formEnvaseProducao')"><i class="fas fa-plus-circle"></i> Adicionar Etapa de Envase</button>
         <div id="formEnvaseProducao" class="form-flutuante"><h3>Nova Etapa de Envase</h3><div class="linha-dupla"><div><label>Data Envase</label><input type="date" id="producaoEnvaseData"></div><div><label>Embalagem (Cadastro Embalagens p/ Envase)</label><select id="producaoEnvaseEmbalagemSelect" onchange="_onEnvaseEmbalagemChange()" onfocus="popularSelectEnvaseEmbalagem()" style="width:100%"><option value="">— Selecione —</option></select><input type="hidden" id="producaoEnvaseTipo"><input type="hidden" id="producaoEnvaseEmbCodigo"><input type="hidden" id="producaoEnvaseEmbDescricao"></div></div><div class="linha-dupla"><div><label>Quantidade</label><input type="number" id="producaoEnvaseQuantidade" oninput="calcularVolumeTotalEnvaseProducaoERP()" placeholder="-"></div><div><label>Vol. Unit. (L)</label><input type="number" step="0.1" id="producaoEnvaseVolumeUnitario" oninput="calcularVolumeTotalEnvaseProducaoERP()" placeholder="-"></div></div><div class="campo-linha"><label>Volume Total (L)</label><input type="text" id="producaoEnvaseVolume" readonly></div><button class="btn-salvar" onclick="salvarEnvaseProducaoERP()"><i class="fas fa-check-circle"></i> Salvar</button><button class="btn-cancelar" onclick="fecharFormERP('formEnvaseProducao')"><i class="fas fa-times-circle"></i> Cancelar</button></div>
         <div id="listaEnvaseProducao"></div>
-        <div class="secao">Perda do Envase (saldo do tanque)</div>
-        <div style="background:#fffbeb;border:1px solid #fcd34d;border-radius:10px;padding:10px;margin-bottom:10px">
+        <div class="secao">Perda no Envase</div>
+        <button class="btn-add-item" onclick="mostrarFormERP('formPerdaEnvaseProducao')"><i class="fas fa-plus-circle"></i> Registrar Perda</button>
+        <div id="formPerdaEnvaseProducao" class="form-flutuante"><h3>Registrar Perda no Envase</h3>
             <div id="perdaEnvaseSaldo" style="font-weight:800;font-size:14px;color:#92400e;margin-bottom:8px">Saldo no tanque: —</div>
             <div class="campo-linha"><label>Litros perdidos</label><input type="number" id="perdaEnvaseLitros" step="0.1" min="0" placeholder="0,0"></div>
             <div class="campo-linha"><label>Motivo</label><select id="perdaEnvaseMotivo">
@@ -21819,9 +21837,10 @@ if(document.readyState === 'loading'){
                 <option value="Outro">Outro</option>
             </select></div>
             <div class="campo-linha"><label>Observação (opcional)</label><input type="text" id="perdaEnvaseObs" placeholder="Detalhes"></div>
-            <button type="button" id="btnPerdaEnvase" class="btn-add-item" onclick="_r8RegistrarPerdaEnvase()"><i class="fas fa-plus-circle"></i> Registrar perda</button>
-            <div id="listaPerdaEnvase" style="margin-top:8px"></div>
+            <button type="button" id="btnPerdaEnvase" class="btn-salvar" onclick="_r8RegistrarPerdaEnvase()"><i class="fas fa-check-circle"></i> Registrar perda</button>
+            <button type="button" class="btn-cancelar" onclick="fecharFormERP('formPerdaEnvaseProducao');window._r8LimparFormPerda()"><i class="fas fa-times-circle"></i> Cancelar</button>
         </div>
+        <div id="listaPerdaEnvase" style="margin-top:8px"></div>
 
 
         <div class="secao">Status do Lote</div>
