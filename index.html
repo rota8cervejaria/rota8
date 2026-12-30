@@ -254,6 +254,7 @@
         .menu-mobile-btn{min-height:48px}
 
     </style>
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 </head>
 <body>
 <div id="r8-toast-container"></div>
@@ -306,7 +307,7 @@
                         <div class="plano-opcao"><span class="plano-rotulo">À vista</span><span class="plano-valor" data-preco="semestral">R$ 600,00</span><span class="plano-obs">Valor do plano · frete calculado na simulação, ao final</span></div>
                         <div class="plano-opcao"><span class="plano-rotulo">Mensal parcelado</span><span class="plano-valor" data-parcela="semestral">6x de R$ 108,00</span><span class="plano-obs" data-parcela-total="semestral">Total R$ 648,00 · acréscimo de 8% sobre o à vista · frete calculado na simulação, ao final</span></div>
                     </div>
-                    <p class="plano-frete">O frete é calculado na simulação, ao final do cadastro, conforme a cidade de entrega — o valor final só aparece depois da simulação. <span data-frete-fixo></span></p>
+                    <p class="plano-frete">O frete é calculado na simulação, ao final do cadastro, conforme a cidade de entrega — o valor final só aparece depois da simulação. No à vista, esse valor final já inclui os fretes de todos os envios, sem cobrança nos meses seguintes; no parcelado, cada mês é a parcela + o frete daquele envio. <span data-frete-fixo></span></p>
                     <ul class="plano-beneficios">
                         <li><i class="fas fa-check"></i><span>Compromisso médio com benefício financeiro</span></li>
                         <li><i class="fas fa-check"></i><span>10% desconto no brewpub</span></li>
@@ -322,7 +323,7 @@
                         <div class="plano-opcao"><span class="plano-rotulo">À vista</span><span class="plano-valor" data-preco="anual">R$ 1.100,00</span><span class="plano-obs">Valor do plano · frete calculado na simulação, ao final</span></div>
                         <div class="plano-opcao"><span class="plano-rotulo">Mensal parcelado</span><span class="plano-valor" data-parcela="anual">12x de R$ 99,00</span><span class="plano-obs" data-parcela-total="anual">Total R$ 1.188,00 · acréscimo de 8% sobre o à vista · frete calculado na simulação, ao final</span></div>
                     </div>
-                    <p class="plano-frete">O frete é calculado na simulação, ao final do cadastro, conforme a cidade de entrega — o valor final só aparece depois da simulação. <span data-frete-fixo></span></p>
+                    <p class="plano-frete">O frete é calculado na simulação, ao final do cadastro, conforme a cidade de entrega — o valor final só aparece depois da simulação. No à vista, esse valor final já inclui os fretes de todos os envios, sem cobrança nos meses seguintes; no parcelado, cada mês é a parcela + o frete daquele envio. <span data-frete-fixo></span></p>
                     <ul class="plano-beneficios">
                         <li><i class="fas fa-check"></i><span>Máximo valor e experiência premium</span></li>
                         <li><i class="fas fa-check"></i><span>15% desconto no brewpub</span></li>
@@ -513,8 +514,8 @@ window.abrirModal = function(tipo, estiloId) {
         cont.innerHTML = '<h2 class="detalhe-titulo">A Confraria</h2><p class="texto-justificado">A Rota 8 Confraria é uma comunidade exclusiva que aprofunda o vínculo entre cliente e cervejaria, oferecendo experiências diferenciadas e acesso a cervejas especiais e exclusivas. Clube que transforma clientes em membros.</p>';
     } else if(tipo==='planos') {
         cont.innerHTML = '<h2 class="detalhe-titulo">Planos</h2><div class="planos-modal-grid">'
-            + '<div class="planos-modal-card"><h3>Plano Semestral</h3><p>À vista (valor do plano): <strong>'+window._r8Moeda(window.R8_PRECOS.semestral.avista)+'</strong></p><p class="texto-justificado">Parcelado mensal: '+window._r8RotuloPreco(window.R8_PRECOS.semestral,'parcelado')+' (acréscimo de 8% sobre o valor do plano; frete calculado na simulação, ao final, e cobrado no mês de cada envio)</p><p class="texto-justificado">Os valores acima são só do plano: o frete é calculado na simulação, ao final do cadastro, e o valor final só aparece depois da simulação. '+window._r8TextoFreteFixoCidades()+'</p><p class="texto-justificado">10% de desconto no brewpub</p><p class="texto-justificado">1 cerveja exclusiva</p><button class="btn-assinar-plano-modal" id="btnAssinarPlano2">ASSINE</button></div>'
-            + '<div class="planos-modal-card"><h3>Plano Anual</h3><p>À vista (valor do plano): <strong>'+window._r8Moeda(window.R8_PRECOS.anual.avista)+'</strong></p><p class="texto-justificado">Parcelado mensal: '+window._r8RotuloPreco(window.R8_PRECOS.anual,'parcelado')+' (acréscimo de 8% sobre o valor do plano; frete calculado na simulação, ao final, e cobrado no mês de cada envio)</p><p class="texto-justificado">Os valores acima são só do plano: o frete é calculado na simulação, ao final do cadastro, e o valor final só aparece depois da simulação. '+window._r8TextoFreteFixoCidades()+'</p><p class="texto-justificado">15% de desconto no brewpub</p><p class="texto-justificado">2 cervejas exclusivas bônus</p><button class="btn-assinar-plano-modal" id="btnAssinarPlano3">ASSINE</button></div>'
+            + '<div class="planos-modal-card"><h3>Plano Semestral</h3><p>À vista (valor do plano): <strong>'+window._r8Moeda(window.R8_PRECOS.semestral.avista)+'</strong></p><p class="texto-justificado">Parcelado mensal: '+window._r8RotuloPreco(window.R8_PRECOS.semestral,'parcelado')+' (acréscimo de 8% sobre o valor do plano; frete calculado na simulação, ao final, e cobrado no mês de cada envio)</p><p class="texto-justificado">Os valores acima são só do plano: o frete é calculado na simulação, ao final do cadastro, e o valor final só aparece depois da simulação. No à vista, esse valor final já inclui os fretes de todos os envios, sem cobrança nos meses seguintes; no parcelado, cada mês é a parcela + o frete daquele envio. '+window._r8TextoFreteFixoCidades()+'</p><p class="texto-justificado">10% de desconto no brewpub</p><p class="texto-justificado">1 cerveja exclusiva</p><button class="btn-assinar-plano-modal" id="btnAssinarPlano2">ASSINE</button></div>'
+            + '<div class="planos-modal-card"><h3>Plano Anual</h3><p>À vista (valor do plano): <strong>'+window._r8Moeda(window.R8_PRECOS.anual.avista)+'</strong></p><p class="texto-justificado">Parcelado mensal: '+window._r8RotuloPreco(window.R8_PRECOS.anual,'parcelado')+' (acréscimo de 8% sobre o valor do plano; frete calculado na simulação, ao final, e cobrado no mês de cada envio)</p><p class="texto-justificado">Os valores acima são só do plano: o frete é calculado na simulação, ao final do cadastro, e o valor final só aparece depois da simulação. No à vista, esse valor final já inclui os fretes de todos os envios, sem cobrança nos meses seguintes; no parcelado, cada mês é a parcela + o frete daquele envio. '+window._r8TextoFreteFixoCidades()+'</p><p class="texto-justificado">15% de desconto no brewpub</p><p class="texto-justificado">2 cervejas exclusivas bônus</p><button class="btn-assinar-plano-modal" id="btnAssinarPlano3">ASSINE</button></div>'
             + '</div>';
         setTimeout(function(){
             ['btnAssinarPlano','btnAssinarPlano2','btnAssinarPlano3'].forEach(function(id){
@@ -848,6 +849,42 @@ window._r8EndCEP = null;
 window._r8SemAcento = function(s){ return String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim(); };
 window._r8Digitos = function(s){ return String(s||'').replace(/\D/g,''); };
 window._r8Moeda = function(v){ return Number(v).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}); };
+
+// ── DATAS EM AMERICA/SAO_PAULO (item 7) ────────────────────────────────
+// criadoEm em UTC (toISOString) fazia o ERP, que lê a data do texto,
+// mostrar o dia seguinte em cadastro feito depois das 21h. Agora o
+// instante é gravado na hora de São Paulo com o offset (-03:00): a data
+// do texto é o dia certo, Date.parse continua exato para as 48h e o
+// prazo exibido sai do MESMO instante, no mesmo fuso, com ano.
+window._r8PartesSP = function(ms){
+    var partes = {};
+    try {
+        new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })
+            .formatToParts(new Date(ms)).forEach(function(p){ partes[p.type] = p.value; });
+    } catch(e) { partes = {}; }
+    if(!partes.year){ // reserva sem Intl/timeZone: São Paulo é UTC-3
+        var d = new Date(ms - 3 * 60 * 60 * 1000);
+        var z = function(n){ return String(n).padStart(2, '0'); };
+        partes = { year: String(d.getUTCFullYear()), month: z(d.getUTCMonth() + 1), day: z(d.getUTCDate()),
+                   hour: z(d.getUTCHours()), minute: z(d.getUTCMinutes()), second: z(d.getUTCSeconds()) };
+    }
+    if(partes.hour === '24') partes.hour = '00';
+    return partes;
+};
+window._r8IsoSP = function(ms){
+    ms = Number(ms); if(!isFinite(ms)) ms = Date.now();
+    var p = window._r8PartesSP(ms);
+    var paredeUtc = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second);
+    var offsetMin = Math.round((paredeUtc - Math.floor(ms / 1000) * 1000) / 60000);
+    var abs = Math.abs(offsetMin);
+    var off = (offsetMin < 0 ? '-' : '+') + String(Math.floor(abs / 60)).padStart(2, '0') + ':' + String(abs % 60).padStart(2, '0');
+    var resto = String(((ms % 1000) + 1000) % 1000).padStart(3, '0');
+    return p.year + '-' + p.month + '-' + p.day + 'T' + p.hour + ':' + p.minute + ':' + p.second + '.' + resto + off;
+};
+window._r8DataHoraSP = function(ms){
+    var p = window._r8PartesSP(Number(ms));
+    return p.day + '/' + p.month + '/' + p.year + ' às ' + p.hour + ':' + p.minute;
+};
 window._r8Aviso = function(m){ try { R8.toast.aviso(m, 3500); } catch(e){ alert(m); } };
 // Itens 27+20: nenhuma consulta externa pode travar a tela nem entrar
 // crua no HTML/payload. Timeout com AbortController, validação de
@@ -1105,7 +1142,7 @@ window._r8CalcularFrete = async function(){
         window._r8RenderFrete();
         return true;
     }
-    if(box){ box.className = 'cad-frete ativo'; box.innerHTML = '<div class="cad-frete-titulo"><i class="fas fa-truck"></i> Consultando frete do 1º envio...</div>'; }
+    if(box){ box.className = 'cad-frete ativo'; box.innerHTML = '<div class="cad-frete-titulo"><i class="fas fa-truck"></i> Consultando frete por envio...</div>'; }
     var opcoes = null;
     if(cfg.workerUrl){
         try {
@@ -1117,7 +1154,7 @@ window._r8CalcularFrete = async function(){
                 if(jad.length) opcoes = jad;
             }
         } catch(e){ opcoes = null; }
-        if(!opcoes) window._r8Aviso('Não foi possível consultar o frete do 1º envio agora. Tentando alternativa; se não houver valor, tente de novo ou peça pelo WhatsApp.');
+        if(!opcoes) window._r8Aviso('Não foi possível consultar o frete por envio agora. Tentando alternativa; se não houver valor, tente de novo ou peça pelo WhatsApp.');
     }
     if(!opcoes){
         try { opcoes = await window._r8CalcularPorDistancia(cep, end); } catch(e){ opcoes = null; }
@@ -1147,7 +1184,7 @@ window._r8RenderFrete = function(){
     if(!box || !f) return;
     var h = f.freteFixo
         ? '<div class="cad-frete-titulo"><i class="fas fa-truck"></i> Frete fixo para ' + R8.esc(f.freteFixo.cidade) + '/' + R8.esc(f.freteFixo.uf) + ': ' + window._r8Moeda(f.freteFixo.valor) + ' por envio</div>'
-        : '<div class="cad-frete-titulo"><i class="fas fa-truck"></i> Escolha a entrega do 1º envio para ' + R8.esc(f.end.cidade) + '/' + R8.esc(f.end.uf) + '</div>';
+        : '<div class="cad-frete-titulo"><i class="fas fa-truck"></i> Escolha a entrega para ' + R8.esc(f.end.cidade) + '/' + R8.esc(f.end.uf) + ' — frete por envio</div>';
     f.opcoes.forEach(function(o, i){
         h += '<button type="button" class="cad-opcao' + (window._r8OpcaoFrete === i ? ' ativo' : '') + '" data-idx="' + i + '"' + (o.valor == null ? ' disabled' : '') + '>'
            + '<span class="cad-opcao-nome">' + R8.esc(o.nome) + '</span>'
@@ -1187,7 +1224,7 @@ window._r8PedirFreteWhats = function(){
     var plano = window._r8PlanoEscolhido ? window._r8PlanosAssinatura[window._r8PlanoEscolhido] : null;
     var msg = 'Olá! Quero assinar o Clube do Assinante da Rota 8 e a página não mostrou o valor do frete.\n'
         + 'Nome: ' + (g('nomeAssinante') || 'não informado') + '\n'
-        + 'Plano: ' + (plano ? plano.nome : 'a escolher') + '\n'
+        + 'Plano: ' + (plano ? plano.nome : 'a escolher') + ' - ' + (window._r8FormaPagamento === 'parcelado' ? 'parcelado mensal (parcela + frete de cada envio, cobrado no mês)' : 'à vista (valor de hoje já com os fretes de todos os envios, sem cobrança nos meses seguintes)') + '\n'
         + 'Cidade/UF: ' + (g('cidadeAssinante') || 'não informada') + ' - CEP: ' + (g('cepAssinante') || 'não informado');
     window.open('https://wa.me/5547992087958?text=' + encodeURIComponent(msg), '_blank', 'noopener');
 };
@@ -1270,7 +1307,7 @@ window._r8DadosCadastro = function(){
     return { nome: nome, cpf: cpf, cel: cel, cep: cep, cidade: cidade, rua: rua, num: num, bairro: bairro,
              plano: plano, planoChave: window._r8PlanoEscolhido, forma: forma, preco: preco, opcao: opcao,
              freteFixo: window._r8FreteAtual.freteFixo || null,
-             totalHoje: preco.valorHoje, total: preco.valorHoje };
+             totalHoje: preco.valorHoje, total: preco.valorHoje, cadastroEmMs: Date.now() };
 };
 
 
@@ -1316,6 +1353,14 @@ window._r8ClienteIdLanding = function(cpf){
 // documento, endereço) + dados da assinatura. ativo:true porque a tela
 // Assinante só lista ativos — statusPagamento marca a espera do PIX.
 window._r8MontarCliente = function(d, metodo){
+    var meses = d.plano.meses;
+    var freteEnvio = Number(d.opcao.valor) || 0;
+    var freteTotal = d.preco && d.preco.freteTotalAvista != null ? d.preco.freteTotalAvista : Math.round(freteEnvio * meses * 100) / 100;
+    var textoFrete = d.forma === 'avista'
+        ? ' Fretes dos ' + meses + ' envios incluídos no valor de hoje: ' + meses + 'x ' + window._r8Moeda(freteEnvio) + ' = ' + window._r8Moeda(freteTotal) + '; sem cobrança de frete nos meses seguintes.'
+          + (d.freteFixo ? ' Frete fixo por envio para ' + d.freteFixo.cidade + '/' + d.freteFixo.uf + '.' : '')
+        : ' Hoje: 1ª parcela de ' + window._r8Moeda(d.preco.parcela) + ' + frete do 1º envio de ' + window._r8Moeda(freteEnvio) + ' = ' + window._r8Moeda(d.totalHoje) + '. Meses seguintes: parcela de ' + window._r8Moeda(d.preco.parcela) + ' + frete daquele envio, cobrado no mês do envio'
+          + (d.freteFixo ? ' (frete fixo de ' + window._r8Moeda(d.freteFixo.valor) + ' por envio para ' + d.freteFixo.cidade + '/' + d.freteFixo.uf + ').' : ' (frete calculado a cada envio; pode variar).');
     return {
         id: window._r8ClienteIdLanding(d.cpf),
         tipo: 'ASSINANTE',
@@ -1345,9 +1390,8 @@ window._r8MontarCliente = function(d, metodo){
         prazoFrete: d.opcao.prazo || '',
         valorHoje: d.totalHoje,
         total: d.totalHoje,
-        criadoEm: new Date().toISOString(),
-        observacoes: 'Cadastro pela landing page — AGUARDANDO PAGAMENTO ' + (metodo === 'cartao' ? 'CARTÃO' : 'PIX') + '. Conferir o pagamento antes da primeira entrega.'
-            + (d.freteFixo ? ' Frete fixo de ' + window._r8Moeda(d.freteFixo.valor) + ' por envio para ' + d.freteFixo.cidade + '/' + d.freteFixo.uf + (d.forma === 'avista' ? ', fretes de todos os envios incluídos no valor de hoje.' : ', cobrado no mês de cada envio.') : (d.forma === 'avista' ? ' Fretes de todos os envios incluídos no valor de hoje; sem cobrança nos meses seguintes.' : ''))
+        criadoEm: window._r8IsoSP(d.cadastroEmMs || Date.now()),
+        observacoes: 'Cadastro pela landing page — AGUARDANDO PAGAMENTO ' + (metodo === 'cartao' ? 'CARTÃO' : 'PIX') + '. Conferir o pagamento antes da primeira entrega.' + textoFrete
     };
 };
 
@@ -1355,6 +1399,25 @@ window._r8ClienteFingerprint = function(cliente){
     var copia = {};
     Object.keys(cliente).forEach(function(k){ if(k !== 'criadoEm') copia[k] = cliente[k]; });
     return JSON.stringify(copia);
+};
+
+// Primeiro instante deste cadastro (por fingerprint, só hash na sessão):
+// clicar de novo não estende o prazo exibido além do criadoEm gravado.
+window._r8InstanteCadastro = function(d, metodo){
+    var base = d && isFinite(Number(d.cadastroEmMs)) ? Number(d.cadastroEmMs) : Date.now();
+    try {
+        var fp = window._r8ClienteFingerprint(window._r8MontarCliente(d, metodo));
+        var chave = window._r8HashTexto(fp, 8) + window._r8HashTexto(fp, 80);
+        var mapa = {};
+        try { mapa = JSON.parse(sessionStorage.getItem('r8_cliente_instantes') || '{}') || {}; } catch(e) { mapa = {}; }
+        if(mapa[chave] && isFinite(Number(mapa[chave]))) base = Number(mapa[chave]);
+        else {
+            mapa[chave] = base;
+            try { sessionStorage.setItem('r8_cliente_instantes', JSON.stringify(mapa)); } catch(e) {}
+        }
+    } catch(e) {}
+    if(d) d.cadastroEmMs = base;
+    return base;
 };
 
 window._r8AvisarCadastro = function(estado){
@@ -1370,6 +1433,7 @@ window._r8AvisarCadastro = function(estado){
 };
 
 window._r8GravarCliente = function(d, metodo){
+    window._r8InstanteCadastro(d, metodo);
     var cliente = window._r8MontarCliente(d, metodo);
     var fp = window._r8ClienteFingerprint(cliente);
     var chave = window._r8HashTexto(fp, 8) + window._r8HashTexto(fp, 80); // só o hash: nenhum dado pessoal guardado na sessão
@@ -1427,11 +1491,69 @@ window._r8GravarCliente = function(d, metodo){
 };
 
 // Só é chamada DEPOIS do clique em Cadastrar (validação + envio ao ERP).
-window._r8MostrarPix = function(d, estadoCadastro){
+
+// ── PIX COM VALOR EMBUTIDO (item 26) ────────────────────────────────
+// BR Code estático: chave CNPJ já usada no site, beneficiário/cidade
+// do próprio sistema. Valor (campo 54) e identificador (txid, campo
+// 62/05) embutidos — cliente não digita valor. Chave manual = reserva.
+window.R8_PIX = { chave: '52013107000178', chaveExibicao: '52.013.107/0001-78',
+                  nome: 'ROTA 8 CERVEJARIA', cidade: 'PORTO BELO' };
+window._r8PixCampo = function(id, valor){
+    valor = String(valor);
+    return id + String(valor.length).padStart(2, '0') + valor;
+};
+window._r8PixCrc16 = function(texto){
+    var crc = 0xFFFF;
+    for(var i = 0; i < texto.length; i++){
+        crc ^= texto.charCodeAt(i) << 8;
+        for(var j = 0; j < 8; j++)
+            crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) : (crc << 1);
+        crc &= 0xFFFF;
+    }
+    return crc.toString(16).toUpperCase().padStart(4, '0');
+};
+window._r8PixTxid = function(d){
+    var id = window._r8ClienteIdLanding(d && d.cpf).replace('CLI_LANDING_', '');
+    return ('R8' + id).replace(/[^A-Za-z0-9]/g, '').slice(0, 25);
+};
+window._r8PixPayload = function(valor, txid){
+    var v = Number(valor);
+    if(!(v > 0) || !isFinite(v)) return '';
+    var c = window._r8PixCampo;
+    var conta = c('00', 'br.gov.bcb.pix') + c('01', window.R8_PIX.chave);
+    var payload = c('00', '01') + c('26', conta) + c('52', '0000')
+        + c('53', '986') + c('54', v.toFixed(2)) + c('58', 'BR')
+        + c('59', window.R8_PIX.nome.slice(0, 25))
+        + c('60', window.R8_PIX.cidade.slice(0, 15))
+        + c('62', c('05', String(txid || '***').replace(/[^A-Za-z0-9]/g, '').slice(0, 25) || '***'))
+        + '6304';
+    return payload + window._r8PixCrc16(payload);
+};
+window._r8PixQrHtml = function(payload, tentativa){
+    var el = document.getElementById('cadPixQr');
+    if(!el || !payload) return;
+    if(typeof window.qrcode === 'function'){
+        try {
+            var qr = window.qrcode(0, 'M');
+            qr.addData(payload); qr.make();
+            el.innerHTML = qr.createSvgTag({ cellSize: 5, margin: 8, scalable: true });
+            var svg = el.querySelector('svg');
+            if(svg){ svg.style.width = '220px'; svg.style.maxWidth = '80%'; svg.style.height = 'auto'; svg.style.background = '#fff'; svg.style.borderRadius = '12px'; }
+            return;
+        } catch(e){}
+    }
+    if((tentativa || 0) < 20) setTimeout(function(){ window._r8PixQrHtml(payload, (tentativa || 0) + 1); }, 300);
+    else el.innerHTML = '<p class="cad-pix-texto">QR não carregou — use o PIX copia e cola abaixo.</p>';
+};
+
+// Só é chamada DEPOIS do clique em Cadastrar (validação + envio ao ERP).
+window._r8MostrarPix = function(d, estadoCadastro, metodo){
     var box = document.getElementById('cadPixArea');
     if(!box) return;
     var frete = d.opcao.valor == null ? 'a confirmar' : window._r8Moeda(d.opcao.valor);
     var totalHoje = d.totalHoje == null ? 'a confirmar' : window._r8Moeda(d.totalHoje);
+    var payloadPix = window._r8PixPayload(d.totalHoje, window._r8PixTxid(d));
+    var prazoPix = window._r8DataHoraSP(window._r8InstanteCadastro(d, metodo) + 48 * 60 * 60 * 1000);
     box.innerHTML = '<h4>Pagamento via PIX</h4>'
         + '<div class="cad-resumo">'
         +   '<div><span>Assinatura</span><b>' + R8.esc(d.plano.nome) + ' · ' + window._r8RotuloPreco(d.plano, d.forma) + (d.forma === 'parcelado' ? ' · acréscimo de 8%' : '') + '</b></div>'
@@ -1440,7 +1562,11 @@ window._r8MostrarPix = function(d, estadoCadastro){
         +   '<div class="cad-total"><span>' + (d.forma === 'parcelado' ? 'Total de hoje (1ª parcela + frete do 1º envio)' : 'Valor final de hoje (plano à vista + fretes dos ' + d.plano.meses + ' envios, já incluídos)') + '</span><b>' + totalHoje + '</b></div>'
         +   '<div><span>Pagamento</span><b>' + window._r8TextoPagamentoHoje(d.plano, d.forma, d.opcao.valor, d.freteFixo) + '</b></div>'
         + '</div>'
-        + '<p class="cad-pix-texto"><strong>Digite no PIX o valor de hoje: ' + totalHoje + '</strong></p>'
+        + '<p class="cad-pix-texto"><strong>Pague ' + totalHoje + ' pelo PIX com valor já embutido</strong> — escaneie o QR ou copie o código; confira o beneficiário <strong>Rota 8 Cervejaria</strong> antes de confirmar. Reserva válida por 48 horas (até ' + prazoPix + ', horário de Brasília).</p>'
+        + '<div id="cadPixQr" style="text-align:center;margin:10px 0"></div>'
+        + '<textarea id="cadPixCopiaCola" readonly rows="3" aria-label="PIX copia e cola" style="width:100%;box-sizing:border-box;font-family:monospace;font-size:12px;padding:10px;border-radius:8px;border:1px solid #e5d5b8;background:#fff;word-break:break-all">' + R8.esc(payloadPix) + '</textarea>'
+        + '<button type="button" class="btn-copiar" id="btnCopiarPixCopiaCola">Copiar PIX copia e cola</button>'
+        + '<p class="cad-pix-texto">Sem QR/copia e cola? Chave manual (digite o valor ' + totalHoje + '):</p>'
         + '<div class="chave-pix">52.013.107/0001-78</div>'
         + '<p class="cad-pix-texto" id="cadPedidoStatus">' + (estadoCadastro === 'ok' ? 'Cadastro registrado no sistema da Rota 8.' : estadoCadastro === 'enviando' ? 'Enviando cadastro para o sistema da Rota 8… o PIX já está liberado abaixo.' : estadoCadastro === 'timeout' ? 'O registro demorou demais e não foi confirmado — envie o pedido pelo WhatsApp e clique em Cadastrar de novo para tentar outra vez.' : estadoCadastro === 'existente' ? 'Não foi possível confirmar o registro no sistema (permissão negada ou cadastro já existente) — envie o pedido pelo WhatsApp para confirmação.' : 'Não foi possível registrar o cadastro no sistema agora — ele segue pelo WhatsApp para confirmação.') + '</p>'
         + '<button type="button" class="btn-copiar" id="btnCopiarPixCad">Copiar chave</button>'
@@ -1453,9 +1579,19 @@ window._r8MostrarPix = function(d, estadoCadastro){
         + '<button type="button" class="cad-btn cad-btn-principal" id="btnPagarCartaoCad">' + (window._r8CartaoDisponivel(d.planoChave, d.forma) ? 'Pagar com cartão' : 'Pagar com cartão (em breve)') + '</button>'
         + '<button type="button" class="cad-btn cad-btn-principal" id="btnEnviarPedidoCad">Enviar pedido no WhatsApp</button>';
     box.style.display = 'block';
+    window._r8PixQrHtml(payloadPix, 0);
+    var bcc = document.getElementById('btnCopiarPixCopiaCola');
+    if(bcc) bcc.onclick = function(){
+        var ta = document.getElementById('cadPixCopiaCola');
+        var feito = function(){ window._r8Aviso('PIX copia e cola copiado — valor já embutido!'); };
+        var falhou = function(){ if(ta){ ta.focus(); ta.select(); } window._r8Aviso('Não consegui copiar automaticamente — o código está selecionado, copie manualmente.'); };
+        if(navigator.clipboard && navigator.clipboard.writeText)
+            navigator.clipboard.writeText(payloadPix).then(feito).catch(falhou);
+        else falhou();
+    };
     var bc = document.getElementById('btnCopiarPixCad');
     if(bc) bc.onclick = function(){
-        navigator.clipboard.writeText('52.013.107/0001-78').then(function(){ window._r8Aviso('Chave Pix copiada!'); }).catch(function(){});
+        navigator.clipboard.writeText('52.013.107/0001-78').then(function(){ window._r8Aviso('Chave Pix copiada!'); }).catch(function(){ window._r8Aviso('Não consegui copiar a chave — copie manualmente: 52.013.107/0001-78'); });
     };
     var bc2 = document.getElementById('btnPagarCartaoCad');
     if(bc2) bc2.onclick = function(){ window._r8PagarCartao(d); };
@@ -1495,7 +1631,7 @@ window._r8Cadastrar = async function(metodo){
     if(metodo === 'pix'){
         // PIX liberado na hora; o registro segue em segundo plano com
         // timeout e o status é atualizado quando ele responder.
-        window._r8MostrarPix(d, 'enviando');
+        window._r8MostrarPix(d, 'enviando', metodo);
         if(btn){ btn.disabled = false; btn.innerHTML = textoBtn; }
         if(btnOutro) btnOutro.disabled = false;
         var boxPix = document.getElementById('cadPixArea');
@@ -1518,7 +1654,7 @@ window._r8Cadastrar = async function(metodo){
         window._r8DefinirStatusCadastro('Não foi possível confirmar o registro no sistema (permissão negada ou cadastro já existente). Pague o PIX ou o cartão abaixo e envie o pedido pelo WhatsApp para confirmação — sem esse envio, o cadastro pode não constar no sistema.', 'aviso');
     else
         window._r8DefinirStatusCadastro('Não foi possível registrar o cadastro no sistema agora. Sem problema: pague o PIX abaixo e envie o pedido pelo WhatsApp — o cadastro segue por lá.', 'aviso');
-    window._r8MostrarPix(d, estado);
+    window._r8MostrarPix(d, estado, metodo);
     if(metodo === 'cartao'){
         if(linkCartao){
             if(janelaCartao){ try { janelaCartao.opener = null; janelaCartao.location.href = linkCartao; } catch(e){ window.open(linkCartao, '_blank', 'noopener'); } }
@@ -1538,6 +1674,7 @@ window._r8Cadastrar = async function(metodo){
 window._r8EnviarPedido = function(){
     var d = window._r8DadosCadastro();
     if(!d) return;
+    var prazoReserva = window._r8DataHoraSP(window._r8InstanteCadastro(d, 'pix') + 48 * 60 * 60 * 1000);
     window._r8GravarCliente(d); // nova tentativa se a gravação do PIX falhou; não bloqueia o WhatsApp
     var frete = d.opcao.valor == null ? 'a confirmar' : window._r8Moeda(d.opcao.valor);
     var totalHoje = d.totalHoje == null ? 'a confirmar' : window._r8Moeda(d.totalHoje);
@@ -1545,7 +1682,7 @@ window._r8EnviarPedido = function(){
         + '📋 DADOS:\nNome: ' + d.nome + '\nCPF: ' + d.cpf + '\nCelular/WhatsApp: ' + (d.cel || 'não informado') + '\n\n'
         + '📍 ENTREGA:\n' + d.rua + ', ' + d.num + ' - ' + d.bairro + ', ' + d.cidade + ' - CEP: ' + d.cep + '\n\n'
         + '🧾 PEDIDO:\nAssinatura: ' + d.plano.nome + ' - ' + (d.forma === 'parcelado' ? 'parcelado mensal ' : '') + window._r8RotuloPreco(d.plano, d.forma) + (d.forma === 'parcelado' ? ' (acréscimo de 8% sobre o à vista)' : '') + '\n'
-        + 'Entrega do 1º envio: ' + d.opcao.nome + ' - frete do 1º envio ' + frete + ' - prazo: ' + (d.opcao.prazo || 'a confirmar') + '\n'
+        + (d.forma === 'parcelado' ? 'Entrega do 1º envio: ' + d.opcao.nome + ' - frete do 1º envio ' + frete : 'Entrega: ' + d.opcao.nome + ' - frete por envio ' + frete) + ' - prazo: ' + (d.opcao.prazo || 'a confirmar') + '\n'
         + (d.forma === 'parcelado'
             ? 'Valor de hoje (1ª parcela + frete do 1º envio): ' + totalHoje + '\n'
               + 'Parcelas restantes: ' + d.preco.parcelasRestantes + 'x de ' + window._r8Moeda(d.preco.parcela) + ', cobradas mensalmente, cada uma somada ao frete daquele envio\n'
@@ -1554,7 +1691,8 @@ window._r8EnviarPedido = function(){
                   : 'Frete: calculado a cada envio e cobrado no mês do envio (pode variar; não é fixo)\n\n')
             : 'Valor final de hoje (plano à vista + fretes dos ' + d.plano.meses + ' envios, já incluídos): ' + totalHoje + '\n'
               + 'Fretes: ' + d.plano.meses + 'x ' + frete + (d.preco.freteTotalAvista == null ? '' : ' = ' + window._r8Moeda(d.preco.freteTotalAvista)) + ' — fretes de todos os envios incluídos no valor de hoje; sem cobrança nos meses seguintes\n\n')
-        + '💳 Pagamento: PIX 52.013.107/0001-78';
+        + '⏰ Reserva válida por 48 horas (até ' + prazoReserva + ', horário de Brasília).\n\n'
+        + '💳 Pagamento: PIX com valor embutido (beneficiário Rota 8 Cervejaria)\nPIX copia e cola:\n' + window._r8PixPayload(d.totalHoje, window._r8PixTxid(d));
     window.open('https://wa.me/5547992087958?text=' + encodeURIComponent(msg), '_blank');
 };
 
@@ -1565,7 +1703,7 @@ window._r8HtmlCadastro = function(){
     var htmlPagamento = planoCad
         ? '<div class="cad-secao"><i class="fas fa-credit-card"></i> Forma de pagamento — ' + planoCad.nome + '</div>'
           + '<div class="cad-grid">'
-          + '<label class="cad-campo cad-full" style="display:flex;gap:10px;align-items:center;cursor:pointer"><input type="radio" name="formaPagamentoAssinante" value="avista"' + (formaAtual === 'avista' ? ' checked' : '') + '> <span>À vista — <strong>' + window._r8Moeda(planoCad.avista) + '</strong> (valor do plano, pago de uma vez; frete calculado na simulação abaixo — o valor final aparece depois de simular)</span></label>'
+          + '<label class="cad-campo cad-full" style="display:flex;gap:10px;align-items:center;cursor:pointer"><input type="radio" name="formaPagamentoAssinante" value="avista"' + (formaAtual === 'avista' ? ' checked' : '') + '> <span>À vista — <strong>' + window._r8Moeda(planoCad.avista) + '</strong> (valor do plano, pago de uma vez; frete calculado na simulação abaixo — o valor final, já com os fretes de todos os envios e sem cobrança nos meses seguintes, aparece depois de simular)</span></label>'
           + '<label class="cad-campo cad-full" style="display:flex;gap:10px;align-items:center;cursor:pointer"><input type="radio" name="formaPagamentoAssinante" value="parcelado"' + (formaAtual === 'parcelado' ? ' checked' : '') + '> <span>Mensal parcelado — <strong>' + window._r8RotuloPreco(planoCad, 'parcelado') + '</strong> (acréscimo de 8% sobre o à vista; frete calculado na simulação abaixo e cobrado no mês de cada envio, somado à parcela)</span></label>'
           + '</div>'
         : '<div class="cad-secao"><i class="fas fa-credit-card"></i> Forma de pagamento</div><p>Escolha um plano na seção Clube do Assinante.</p>';
